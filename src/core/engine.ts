@@ -76,6 +76,8 @@ async function refund(port: Port, plan: Plan, g: GroupRun, why: string): Promise
 
 async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number): Promise<void> {
   const local = LOCALS[g.currency];
+  const localToken = port.tokens.local[g.currency];
+  if (!localToken) throw new Error(`no ${g.currency} token configured on this network`);
   const usd6 = BigInt(g.usd6);
   const items = g.itemIdx.map((i) => plan.items[i]);
 
@@ -101,12 +103,12 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
     // the release is mined, but a lagging RPC may not show the balance yet
     for (let i = 0; i < 12 && (await port.balanceOf(port.usdt, port.desk)) < usd6; i++) await sleep(1000);
     let out: SwapOut;
-    try { out = await port.deskSwap(port.usdt, local.address, usd6, { minBuy }); }
+    try { out = await port.deskSwap(port.usdt, localToken, usd6, { minBuy }); }
     catch (e) { await refund(port, plan, g, `conversion did not happen (${explain(e)})`); saveNow(); return; }
     if (out.sold > usd6) throw new Error(`venue took more than was released: ${out.sold} > ${usd6}`); // never trust a counterparty's accounting
     g.swapTx = out.hash; g.rfqId = out.rfqId; g.soldUsd6 = out.sold.toString(); g.boughtLocal = out.bought.toString();
     g.taggedSwap = out.tagged; g.rate = (Number(out.bought) / 10 ** local.decimals) / (Number(out.sold) / 1e6); g.state = "swapped"; saveNow();
-    db.swaps.push({ ts: Date.now(), rfqId: out.rfqId, kind: "payout", sell: port.usdt, buy: local.address, sellAmount: out.sold.toString(), buyAmount: out.bought.toString(), tx: out.hash, sellUsd: Number(out.sold) / 1e6, feeUsd: Number(out.fee) / 1e6, rate: g.rate });
+    db.swaps.push({ ts: Date.now(), rfqId: out.rfqId, kind: "payout", sell: port.usdt, buy: localToken, sellAmount: out.sold.toString(), buyAmount: out.bought.toString(), tx: out.hash, sellUsd: Number(out.sold) / 1e6, feeUsd: Number(out.fee) / 1e6, rate: g.rate });
     decide({ kind: "swap", pair: `USDT>${local.symbol}`, reason: `converted $${Number(out.sold) / 1e6} at ${g.rate?.toFixed(4)} ${local.symbol}/USD`, rate: g.rate, tx: out.hash });
   }
 
@@ -114,7 +116,7 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
   if (g.state === "swapped") {
     try {
       const bought = BigInt(g.boughtLocal!), change = usd6 - BigInt(g.soldUsd6!);
-      const t1 = await withRetry("return", 4, () => port.deskTransfer(local.address, port.owner, bought, `return ${local.symbol}`));
+      const t1 = await withRetry("return", 4, () => port.deskTransfer(localToken, port.owner, bought, `return ${local.symbol}`));
       g.returnTx = t1.hash;
       if (change > 0n) await withRetry("return-change", 4, () => port.deskTransfer(port.usdt, port.owner, change, "return USDT change"));
       g.state = "returned"; saveNow();
@@ -135,7 +137,7 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
     const live = payable.filter((x) => x.amount > 0n);
     try {
       const tx = await withRetry("pay", 2, async () => {
-        try { return await port.ownerExec([payBatchCall(port, local.address, live.map((x) => getAddress(x.it.payeeAddress)), live.map((x) => x.amount), live.map((x) => x.it.ref as Hex))], `pay ${g.currency}`); }
+        try { return await port.ownerExec([payBatchCall(port, localToken, live.map((x) => getAddress(x.it.payeeAddress)), live.map((x) => x.amount), live.map((x) => x.it.ref as Hex))], `pay ${g.currency}`); }
         catch (e) { if (live.length && (await landed(port, live[0].it.ref as Hex))) return { hash: "0x" as Hex, via: "altana", tagged: false } as TxInfo; throw e; }
       });
       g.payTx = tx.hash === "0x" ? undefined : tx.hash;

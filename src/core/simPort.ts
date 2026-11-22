@@ -4,7 +4,7 @@ import { decodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { LOCALS, STABLES, type CurrencyCode } from "../kit/config.js";
 import { routerAbi, AGENT_SIGNATURES } from "./routerAbi.js";
 import { applyPay, applyPayBatch, applyRelease, clonePolicy, newPolicy, type PolicyModel } from "./policy.js";
-import { PortError, type Call, type Port, type PolicyQuery, type SwapOut, type TxInfo } from "./ports.js";
+import { PortError, type Call, type Port, type PolicyQuery, type SwapOut, type TokenMap, type TxInfo } from "./ports.js";
 import type { OnchainConfig } from "./setup.js";
 
 export interface SimFaults {
@@ -28,6 +28,7 @@ export class SimPort implements Port {
   readonly desk: Address;
   readonly router: Address;
   readonly usdt: Address = STABLES.USDT.address;
+  readonly tokens: TokenMap = { usdt: STABLES.USDT.address, local: Object.fromEntries(Object.values(LOCALS).map((l) => [l.code, l.address])) as TokenMap["local"] };
   clock = 1_800_000_000;
   rates = { ...DEFAULT_RATES };
   faults: SimFaults = {};

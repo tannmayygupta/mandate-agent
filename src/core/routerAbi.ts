@@ -19,6 +19,8 @@ export const routerAbi = parseAbi([
   "function payLimit(address owner, address token) view returns (uint128 perTxMax, uint128 dailyMax)",
   "function releaseLimit(address owner, address token) view returns (uint128 perTxMax, uint128 dailyMax)",
   "function refUsed(address owner, bytes32 ref) view returns (bool)",
+  "function paySpent(address owner, address token, uint256 day) view returns (uint256)",
+  "function releaseSpent(address owner, address token, uint256 day) view returns (uint256)",
   "function remainingToday(address owner, address token) view returns (uint256 pay_, uint256 release_)",
   "function isActive(address owner) view returns (bool)",
   // events

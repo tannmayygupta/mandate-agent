@@ -152,7 +152,7 @@ export async function buildPlan(port: Port, mandate: Mandate, lines: PayrollLine
   // pre-check against the LIVE on-chain policy (same rules as the contract, proven equal by the differential fuzz test)
   const pol = clonePolicy(await port.readPolicy({
     payees: items.map((i) => getAddress(i.payeeAddress)),
-    tokens: [port.usdt, ...groups.map((g) => LOCALS[g.currency].address)],
+    tokens: [port.usdt, ...groups.map((g) => port.tokens.local[g.currency]!)],
     refs: [...groups.map((g) => g.releaseRef as Hex), ...items.map((i) => i.ref as Hex)],
   }));
   for (const g of groups) {
@@ -162,7 +162,7 @@ export async function buildPlan(port: Port, mandate: Mandate, lines: PayrollLine
   items.forEach((it, i) => {
     const est = BigInt(it.estLocal ?? "0");
     const withBuffer = est + est / 50n; // +2%: the firm quote can land a little above the preview
-    const r = checkPay(pol, nowSec, LOCALS[it.currency].address, getAddress(it.payeeAddress), withBuffer, it.ref);
+    const r = checkPay(pol, nowSec, port.tokens.local[it.currency]!, getAddress(it.payeeAddress), withBuffer, it.ref);
     if (r) errors.push({ line: i + 1, who: it.payeeId, reason: `the chain would refuse this payout: ${fmtRefusal(r)}` });
   });
   if (errors.length) return { ok: false, errors };

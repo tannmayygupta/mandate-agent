@@ -27,6 +27,8 @@ export class PortError extends Error {
   constructor(msg: string, public code: string, public retryable = false) { super(msg); }
 }
 
+export interface TokenMap { usdt: Address; local: Partial<Record<CurrencyCode, Address>> }
+
 export interface PolicyQuery { payees: Address[]; tokens: Address[]; refs: Hex[] }
 
 export interface Port {
@@ -36,6 +38,8 @@ export interface Port {
   readonly desk: Address;
   readonly router: Address;
   readonly usdt: Address;
+  /** token addresses on THIS network (the mainnet constants, or mock tokens on a testnet) */
+  readonly tokens: TokenMap;
 
   nowSec(): Promise<number>;
   balanceOf(token: Address, who: Address): Promise<bigint>;

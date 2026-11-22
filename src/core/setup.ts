@@ -4,7 +4,7 @@ import { encodeFunctionData, getAddress, type Address } from "viem";
 import { LOCALS, type CurrencyCode } from "../kit/config.js";
 import type { Mandate } from "../kit/store.js";
 import { routerAbi } from "./routerAbi.js";
-import type { Call } from "./ports.js";
+import type { Call, TokenMap } from "./ports.js";
 
 export interface TokenLimit { token: Address; perTxMax: bigint; dailyMax: bigint }
 export interface OnchainConfig {
@@ -23,7 +23,8 @@ export interface OnchainConfig {
 export const LOCAL_LIMIT_HEADROOM = 1.3;
 const APPROVAL_DAYS = 31n;
 
-export function deriveConfig(m: Mandate, desk: Address, usdt: Address, ratePerUsd: Partial<Record<CurrencyCode, number>>): OnchainConfig {
+export function deriveConfig(m: Mandate, desk: Address, tokens: TokenMap, ratePerUsd: Partial<Record<CurrencyCode, number>>): OnchainConfig {
+  const usdt = tokens.usdt;
   const usd6 = (usd: number) => BigInt(Math.round(usd * 1e6));
   const currencies = [...new Set(m.payees.map((p) => p.currency))];
   const payLimits: TokenLimit[] = currencies.map((c) => {
@@ -31,7 +32,9 @@ export function deriveConfig(m: Mandate, desk: Address, usdt: Address, ratePerUs
     if (!rate || rate <= 0) throw new Error(`no indicative rate for ${c}: cannot size its on-chain limit`);
     const local = LOCALS[c];
     const scale = (usd: number) => BigInt(Math.ceil(usd * rate * LOCAL_LIMIT_HEADROOM * 10 ** local.decimals));
-    return { token: local.address, perTxMax: scale(m.perReleaseMaxUsd), dailyMax: scale(m.dailyCapUsd) };
+    const token = tokens.local[c];
+    if (!token) throw new Error(`no ${c} token configured on this network`);
+    return { token, perTxMax: scale(m.perReleaseMaxUsd), dailyMax: scale(m.dailyCapUsd) };
   });
   const releaseLimit: TokenLimit = { token: usdt, perTxMax: usd6(m.perReleaseMaxUsd), dailyMax: usd6(m.dailyCapUsd) };
   return {

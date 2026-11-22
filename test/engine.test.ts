@@ -43,7 +43,7 @@ function fixture(over: Partial<Mandate> = {}) {
   };
   db.mandates[id] = mandate;
   const rates = { NGN: 1500, IDR: 16000, BRL: 5.6, ARS: 1650, COP: 3230 };
-  port.applyConfig(deriveConfig(mandate, DESK, USDT, rates));
+  port.applyConfig(deriveConfig(mandate, DESK, port.tokens, rates));
   port.credit(USDT, OWNER, 10_000_000_000n); // $10,000 in the owner's wallet
   return { port, mandate };
 }
@@ -186,7 +186,7 @@ describe("happy path: exact accounting and the safety invariants", () => {
   });
   test("setup calls cover configure, payees, limits and approvals, and never include agent methods", async () => {
     const { mandate } = fixture();
-    const c = deriveConfig(mandate, DESK, USDT, { NGN: 1500, IDR: 16000, BRL: 5.6 });
+    const c = deriveConfig(mandate, DESK, new SimPort({ owner: OWNER, desk: DESK, router: ROUTER }).tokens, { NGN: 1500, IDR: 16000, BRL: 5.6 });
     const calls = setupCalls(ROUTER, c);
     const names = calls.filter((x) => x.to === ROUTER).map((x) => (routerAbiName(x.data)));
     assert.deepEqual(names.slice(0, 2), ["configure", "setPayees"]);
