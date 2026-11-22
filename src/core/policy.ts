@@ -41,6 +41,14 @@ export function newPolicy(): PolicyModel {
   return { desk: null, expiresAt: 0, paused: false, payees: new Set(), payLimit: new Map(), releaseLimit: new Map(), paySpent: new Map(), releaseSpent: new Map(), refs: new Set() };
 }
 
+export function clonePolicy(p: PolicyModel): PolicyModel {
+  return {
+    desk: p.desk, expiresAt: p.expiresAt, paused: p.paused,
+    payees: new Set(p.payees), payLimit: new Map(p.payLimit), releaseLimit: new Map(p.releaseLimit),
+    paySpent: new Map(p.paySpent), releaseSpent: new Map(p.releaseSpent), refs: new Set(p.refs),
+  };
+}
+
 const norm = (a: string): Address => getAddress(a);
 const key = (token: Address, day: number) => `${token}|${day}`;
 

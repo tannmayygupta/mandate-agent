@@ -19,7 +19,10 @@ export interface Mandate {
   ownerWallet: string; // the owner's Altana wallet (owner keeps custody)
   label: string;
   payees: Payee[];
+  /** most USD (USDT) the agent may release from the owner's wallet per UTC day; enforced on chain by PayoutRouter */
   dailyCapUsd: number;
+  /** most USD per single release (one currency group of one payroll run) */
+  perReleaseMaxUsd: number;
   expiresAt: number;
   status: MandateStatus;
   sessionKeyAddress?: string;
@@ -28,26 +31,59 @@ export interface Mandate {
   revokeTx?: string;
 }
 
-export type ItemStatus = "planned" | "quoted" | "swapped" | "paid" | "refused" | "failed";
+export type ItemStatus = "planned" | "paid" | "refused" | "failed";
 export interface PlanItem {
   payeeId: string;
+  payeeAddress: string;
   currency: CurrencyCode;
-  usd: number;
-  localAmount?: string;
-  rate?: number;
+  /** USD amount in micro-dollars (1 USD = 1_000_000) so every split is exact integer arithmetic */
+  usd6: string;
+  /** indicative local amount shown in the proposal (base units); the delivered amount is set by the firm quote */
+  estLocal?: string;
+  /** what was actually delivered (base units) */
+  paidLocal?: string;
   status: ItemStatus;
-  swapTx?: string;
   payoutTx?: string;
+  ref: string; // on-chain idempotency reference (bytes32)
   note?: string;
 }
-export type PlanState = "proposed" | "approved" | "executing" | "done" | "failed";
+
+/** One conversion run: all payees of one currency in a plan share ONE release, ONE swap, ONE return and ONE payBatch. */
+/** "failed" = the release was refused, nothing moved. "refunded" = released funds went back to the owner. Both are final. */
+export type GroupState = "pending" | "released" | "swapped" | "returned" | "paid" | "refunded" | "failed";
+export interface GroupRun {
+  currency: CurrencyCode;
+  state: GroupState;
+  usd6: string;
+  itemIdx: number[];
+  releaseRef: string;
+  releaseTx?: string;
+  swapTx?: string;
+  rfqId?: string;
+  soldUsd6?: string;
+  boughtLocal?: string;
+  rate?: number;
+  returnTx?: string;
+  refundTx?: string;
+  payTx?: string;
+  taggedSwap?: boolean;
+  /** why the group ended without paying (final states) */
+  error?: string;
+  /** set when a non-final group needs a human or a retry; running the plan again resumes it at its current step */
+  attention?: string;
+}
+
+export type PlanState = "proposed" | "approved" | "executing" | "done" | "partial" | "failed" | "attention";
 export interface Plan {
   id: string;
   mandateId: string;
   createdAt: number;
   state: PlanState;
   items: PlanItem[];
-  totalUsd: number;
+  groups: GroupRun[];
+  totalUsd6: string;
+  source: "csv" | "json" | "text" | "api";
+  approvedAt?: number;
 }
 
 export interface Decision { ts: number; kind: string; pair?: string; reason: string; rate?: number; tx?: string }

@@ -73,4 +73,5 @@ export const PARAMS: Record<string, number> = {
   perPayoutMinUsd: 1.1, // Textile minimum firm size is about $1
   perPayoutMaxUsd: 500,
   planMaxItems: 25,
+  payrollSlippageBps: 100, // a payroll swap executes only if the firm quote is within 1% of the preview
 };
