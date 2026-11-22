@@ -10,5 +10,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Compile contracts (also generates the typed bindings the typecheck needs)
+        run: npm run contracts:build
       - run: npm run typecheck
-      - run: npm test
+      - name: Application tests (planner, engine, HTTP; simulated chain)
+        run: npm test
+      - name: Contract tests (unit, differential fuzz against the TypeScript model, engine on the real contract)
+        run: npm run test:contracts
+      - name: Production dependencies have no known vulnerabilities
+        run: npm audit --omit=dev
+      - name: No secrets in tracked files
+        run: |
+          if git grep -nE '(PRIVATE_KEY|SECRET|API_KEY)=0x?[0-9a-fA-F]{32,}' -- . ':!.env.example'; then echo "a key-like value is committed"; exit 1; fi
+  mutation:
+    # injects 14 realistic bugs into the contract one at a time; every one must be caught by the test suite
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run contracts:mutate

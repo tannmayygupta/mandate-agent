@@ -245,6 +245,28 @@ describe("PayoutRouter: token quirks", () => {
   });
 });
 
+describe("PayoutRouter: an ERC-8021 attribution suffix on the calldata is harmless", () => {
+  it("release, pay and payBatch work with the suffix appended, and the suffix decodes back", async () => {
+    const { toDataSuffix, fromDataSuffix } = await import("@celo/attribution-tags");
+    const { encodeFunctionData, concat } = await import("viem");
+    const { routerAbi } = await import("../../src/core/routerAbi.js");
+    const { router, usdt, ngn } = await setup();
+    const suffix = toDataSuffix("celo_testtag00001");
+    const send = async (functionName: "release" | "pay" | "payBatch", args: unknown[]) => {
+      const data = concat([encodeFunctionData({ abi: routerAbi, functionName, args } as never), suffix]);
+      assert.deepEqual(fromDataSuffix(data)?.codes, ["celo_testtag00001"]);
+      const pub = await viem.getPublicClient();
+      const hash = await ownerW.sendTransaction({ to: router.address, data });
+      assert.equal((await pub.waitForTransactionReceipt({ hash })).status, "success", functionName);
+    };
+    await send("release", [usdt.address, U(10), ref("t1")]);
+    await send("pay", [ngn.address, p1, U(5), ref("t2")]);
+    await send("payBatch", [ngn.address, [p1, p2], [U(1), U(2)], [ref("t3"), ref("t4")]]);
+    assert.equal(await usdt.read.balanceOf([desk]), U(10));
+    assert.equal(await ngn.read.balanceOf([p2]), U(2));
+  });
+});
+
 describe("PayoutRouter: ABI used by the app matches the compiled contract", () => {
   it("every function and event in src/core/routerAbi.ts exists in the artifact with identical signatures", async () => {
     const { routerAbi } = await import("../../src/core/routerAbi.js");

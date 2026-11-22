@@ -17,7 +17,10 @@
                     "altana:smoke":  "tsx scripts/altana-smoke.ts",
                     "test:contracts":  "hardhat test nodejs",
                     "contracts:build":  "hardhat build",
-                    "contracts:mutate":  "node scripts/mutate-router.mjs"
+                    "contracts:mutate":  "node scripts/mutate-router.mjs",
+                    "deploy:router":  "tsx scripts/deploy-router.ts",
+                    "sepolia:e2e":  "tsx scripts/sepolia-e2e.ts",
+                    "verify:router":  "tsx scripts/verify-router.ts"
                 },
     "dependencies":  {
                          "@altananetwork/sdk":  "1.1.0",

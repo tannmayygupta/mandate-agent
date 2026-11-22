@@ -10,7 +10,7 @@
 //   - state is persisted after EVERY step, so a crash resumes at the right step and never repeats a payment (on-chain refs);
 //   - every payout amount is exact integer arithmetic; rounding dust stays in the owner's wallet;
 //   - the final hop to a payee is always an on-chain-checked router call, never a plain transfer by the desk.
-import { encodeFunctionData, getAddress, type Address, type Hex } from "viem";
+import { decodeErrorResult, encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { LOCALS, PARAMS, type CurrencyCode } from "../kit/config.js";
 import { db, decide, save, saveNow, type GroupRun, type Mandate, type Plan } from "../kit/store.js";
 import { routerAbi } from "./routerAbi.js";
@@ -27,11 +27,18 @@ const releaseCall = (port: Port, amount: bigint, ref: Hex): Call => ({ to: port.
 const payBatchCall = (port: Port, token: Address, payees: Address[], amounts: bigint[], refs: Hex[]): Call => ({ to: port.router, data: encodeFunctionData({ abi: routerAbi, functionName: "payBatch", args: [token, payees, amounts, refs] }) });
 
 const ROUTER_ERRORS = ["NotConfigured", "Expired", "PausedByOwner", "NotPayee", "TokenNotAllowed", "OverPerTxLimit", "OverDailyLimit", "RefAlreadyUsed", "ZeroAmount", "TransferFailed", "LengthMismatch"];
-/** pull the router's custom error name out of whatever the relay / RPC / EVM said, so refusals read in plain words */
+/**
+ * Say what went wrong in plain words: the router's custom error name if the message names it, or if it carries the raw
+ * revert data (relays often only pass the 4-byte selector along), decoded against the router ABI.
+ */
 export function explain(e: unknown): string {
   const msg = (e as Error)?.message ?? String(e);
-  const hit = ROUTER_ERRORS.find((n) => msg.includes(n));
-  return hit ? `${hit} (${msg.split("\n")[0].slice(0, 160)})` : msg.split("\n")[0].slice(0, 240);
+  const named = ROUTER_ERRORS.find((n) => msg.includes(n));
+  if (named) return `${named} (${msg.split("\n")[0].slice(0, 160)})`;
+  for (const m of msg.matchAll(/0x[0-9a-fA-F]{8,}/g)) {
+    try { const d = decodeErrorResult({ abi: routerAbi, data: m[0] as Hex }); return `${d.errorName}${d.args?.length ? ` (${d.args.map(String).join(", ")})` : ""}`; } catch { /* not router revert data */ }
+  }
+  return msg.split("\n")[0].slice(0, 240);
 }
 
 /** Split `bought` local units across payees in proportion to their USD, rounded DOWN to the currency's payout precision. */

@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { getAddress, parseUnits, toHex, type Address, type Hex } from "viem";
 import { account, AGENT, allowanceOf, balanceOf, dryRunCall, fmt, sendApprove, sendRaw } from "./chain.js";
 import { SIM, sim, simPreview } from "./sim.js";
-import { CHAIN_ID, ENV, PARAMS, STABLES, TEXTILE_REACTOR, LOCALS, type CurrencyCode } from "./config.js";
+import { CHAIN_ID, PARAMS, STABLES, TEXTILE_REACTOR, LOCALS, type CurrencyCode } from "./config.js";
 import { db } from "./store.js";
 
 const BASE = process.env.TEXTILE_BASE ?? "https://api.textilecredit.com/v2";
@@ -112,22 +112,18 @@ export interface FirmQuote {
 
 export async function requestFirm(sell: Address, buy: Address, sellAmount: bigint): Promise<FirmQuote> {
   let proof: Awaited<ReturnType<typeof signTakerProof>> | undefined;
-  let withAttr = true;
   for (let attempt = 0; attempt < 4; attempt++) {
+    // Tagging (hackathon FAQ): WE append our ERC-8021 tag to the swap calldata (the wallet client does it when sending);
+    // we never ask Textile to add one (includeAttribution stays off), so ours is the only tag on the transaction.
     const body: Record<string, unknown> = {
       chainId: CHAIN_ID, sellToken: sell, buyToken: buy, sellAmount: sellAmount.toString(), taker: AGENT,
     };
-    if (withAttr) { body.includeAttribution = true; body.builderCodes = [ENV.attribution]; }
     if (proof) body.takerProof = proof;
     db.firmQuotesRequested++;
     const r = await call("POST", "/rfq/request", body, {}, 75_000);
     const err = r.json?.error;
     if (r.status === 401 && String(err?.details?.reason ?? "").startsWith("proof_of_control")) {
       proof = await signTakerProof();
-      continue;
-    }
-    if (r.status === 400 && withAttr && /attribution|builderCodes/i.test(JSON.stringify(err ?? r.text))) {
-      withAttr = false; // our wallet client still tags the swap tx itself
       continue;
     }
     if (r.status === 429) throw new TextileError(`rate/slot limited: ${err?.message ?? r.text.slice(0, 150)}`, 429, "rate_limited", true);

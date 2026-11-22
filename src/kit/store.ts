@@ -25,6 +25,10 @@ export interface Mandate {
   perReleaseMaxUsd: number;
   expiresAt: number;
   status: MandateStatus;
+  /** sha256 of the owner's dashboard token (the token itself is shown once and never stored) */
+  tokenHash?: string;
+  /** the named customer this mandate serves, shown on /proof (only with their permission) */
+  customer?: { name: string; role: string; consent: boolean };
   sessionKeyAddress?: string;
   sessionSerialized?: string; // opaque, produced by the Altana SDK serializeSession
   grantTx?: string;

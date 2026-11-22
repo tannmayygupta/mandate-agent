@@ -1,0 +1,180 @@
+// The HTTP surface (Hono). Built as a factory so tests drive it with app.request() and no network.
+//
+//   owner routes (Bearer <owner token>): see the mandate, preview a payroll, approve it, watch it, retry it
+//   public routes: /api/health, /api/stats, /api/proof, /proof (human page), / (dashboard shell)
+//
+// The server can NOT pause, revoke or reconfigure a mandate: those are the owner's own on-chain actions with the owner's key.
+// It only executes within what the owner already authorised (session key + PayoutRouter).
+import { Hono } from "hono";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { getAddress, type Address } from "viem";
+import { LOCALS, PARAMS } from "./kit/config.js";
+import { db, saveNow, type Mandate, type Plan } from "./kit/store.js";
+import type { Port } from "./core/ports.js";
+import { buildPlan, parsePayroll } from "./core/planner.js";
+import { executePlan } from "./core/engine.js";
+import { dashboardHtml } from "./web/dashboard.js";
+import { proofHtml } from "./web/proof.js";
+
+export interface AppDeps {
+  mode: "sim" | "live";
+  network: string;
+  /** the Port for a mandate (sim: one in-memory port; live: owner wallet + session key + desk) */
+  portFor(m: Mandate): Port;
+  /** block explorer base url for tx links */
+  explorer?: string;
+  /** hackathon attribution code, shown on /proof so anyone can search for it */
+  tag?: string;
+  /** background runner (tests inject one that can be awaited) */
+  run?: (fn: () => Promise<unknown>) => void;
+}
+
+export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export function mandateForToken(token: string | undefined): Mandate | undefined {
+  if (!token) return undefined;
+  const h = hashToken(token);
+  return Object.values(db.mandates).find((m) => m.tokenHash && same(m.tokenHash, h));
+}
+
+const usd = (v: string | bigint) => Number(v) / 1e6;
+/** a plan in a shape the UI can show: amounts as numbers/strings, never BigInt */
+function view(plan: Plan, m: Mandate, explorer?: string) {
+  return {
+    id: plan.id, state: plan.state, createdAt: plan.createdAt, totalUsd: usd(plan.totalUsd6),
+    groups: plan.groups.map((g) => ({
+      currency: g.currency, token: LOCALS[g.currency].symbol, state: g.state, usd: usd(g.usd6), rate: g.rate ?? null,
+      releaseTx: g.releaseTx, swapTx: g.swapTx, returnTx: g.returnTx, payTx: g.payTx, taggedSwap: g.taggedSwap ?? null,
+      error: g.error ?? null, attention: g.attention ?? null,
+    })),
+    items: plan.items.map((i) => {
+      const p = m.payees.find((x) => x.id === i.payeeId);
+      const dec = LOCALS[i.currency].decimals;
+      return {
+        payee: p?.label ?? i.payeeId, address: i.payeeAddress, currency: i.currency, token: LOCALS[i.currency].symbol, usd: usd(i.usd6),
+        estLocal: i.estLocal ? Number(i.estLocal) / 10 ** dec : null, paidLocal: i.paidLocal ? Number(i.paidLocal) / 10 ** dec : null,
+        status: i.status, payoutTx: i.payoutTx, note: i.note ?? null,
+      };
+    }),
+    explorer,
+  };
+}
+
+export function createApp(deps: AppDeps): Hono {
+  const app = new Hono();
+  const run = deps.run ?? ((fn: () => Promise<unknown>) => { void fn().catch((e) => console.error("[background]", e)); });
+
+  // --- tiny per-IP rate limit on writes ---
+  const hits = new Map<string, number[]>();
+  app.use("/api/*", async (c, next) => {
+    if (c.req.method !== "GET") {
+      const ip = c.req.header("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+      const now = Date.now(), arr = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
+      if (arr.length >= 60) return c.json({ error: "rate limited" }, 429);
+      arr.push(now); hits.set(ip, arr);
+    }
+    await next();
+  });
+
+  const owner = async (c: { req: { header(n: string): string | undefined } }) => mandateForToken(c.req.header("authorization")?.replace(/^Bearer\s+/i, "").trim());
+
+  // ---------------- public ----------------
+  app.get("/api/health", (c) => c.json({ ok: true, mode: deps.mode, network: deps.network }));
+
+  app.get("/api/stats", (c) => {
+    const plans = Object.values(db.plans);
+    const paid = plans.flatMap((p) => p.items.filter((i) => i.status === "paid"));
+    return c.json({
+      mode: deps.mode, network: deps.network,
+      mandates: Object.keys(db.mandates).length, plans: plans.length, plansDone: plans.filter((p) => p.state === "done").length,
+      payoutsPaid: paid.length, distinctRecipients: new Set(paid.map((i) => i.payeeAddress.toLowerCase())).size,
+      volumeUsd: paid.reduce((s, i) => s + usd(i.usd6), 0), swaps: db.swaps.length, params: { minConversionUsd: PARAMS.perPayoutMinUsd, slippageBps: PARAMS.payrollSlippageBps },
+    });
+  });
+
+  app.get("/api/proof", async (c) => c.json(await proofData(deps)));
+  app.get("/proof", async (c) => c.html(proofHtml(await proofData(deps), deps)));
+  app.get("/", (c) => c.html(dashboardHtml({ mode: deps.mode, network: deps.network })));
+
+  // ---------------- owner ----------------
+  app.get("/api/mandate", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const port = deps.portFor(m);
+    const tokens = [port.usdt, ...[...new Set(m.payees.map((p) => p.currency))].map((k) => port.tokens.local[k]!)];
+    const pol = await port.readPolicy({ payees: m.payees.map((p) => getAddress(p.address)), tokens, refs: [] });
+    const now = await port.nowSec();
+    const day = Math.floor(now / 86_400);
+    const rem = (t: Address) => { const k = getAddress(t); const l = pol.releaseLimit.get(k); return l ? Number(l.dailyMax - (pol.releaseSpent.get(`${k}|${day}`) ?? 0n)) / 1e6 : 0; };
+    return c.json({
+      id: m.id, label: m.label, status: m.status, mode: deps.mode, network: deps.network, ownerWallet: m.ownerWallet, desk: port.desk, router: port.router,
+      expiresAt: m.expiresAt, expired: m.expiresAt <= now,
+      onchain: { configured: pol.expiresAt > 0, paused: pol.paused, expiresAt: pol.expiresAt, desk: pol.desk, releaseRemainingTodayUsd: rem(port.usdt), dailyCapUsd: m.dailyCapUsd, perReleaseMaxUsd: m.perReleaseMaxUsd, payeesAllowlisted: m.payees.filter((p) => pol.payees.has(getAddress(p.address))).length },
+      payees: m.payees.map((p) => ({ id: p.id, label: p.label, address: p.address, currency: p.currency, token: LOCALS[p.currency].symbol, maxPerPayoutUsd: p.maxPerPayoutUsd, onchain: pol.payees.has(getAddress(p.address)) })),
+      grantTx: m.grantTx, revokeTx: m.revokeTx, explorer: deps.explorer,
+      limits: { minConversionUsd: PARAMS.perPayoutMinUsd, maxItems: PARAMS.planMaxItems, slippageBps: PARAMS.payrollSlippageBps },
+    });
+  });
+
+  app.post("/api/payroll/preview", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const body = await c.req.json().catch(() => null) as { text?: string } | null;
+    if (!body?.text || typeof body.text !== "string" || body.text.length > 20_000) return c.json({ error: "send {\"text\": \"payroll\"} (CSV, JSON or plain sentences)" }, 400);
+    const parsed = parsePayroll(body.text);
+    if (!parsed.ok) return c.json({ ok: false, errors: parsed.errors }, 422);
+    const res = await buildPlan(deps.portFor(m), m, parsed.lines, "text");
+    if (!res.ok) return c.json({ ok: false, errors: res.errors }, 422);
+    db.plans[res.plan.id] = res.plan; saveNow();
+    return c.json({ ok: true, plan: view(res.plan, m, deps.explorer), warnings: res.warnings });
+  });
+
+  app.post("/api/plans/:id/approve", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const plan = db.plans[c.req.param("id")];
+    if (!plan || plan.mandateId !== m.id) return c.json({ error: "not found" }, 404);
+    if (plan.state !== "proposed") return c.json({ error: `plan is ${plan.state}` }, 409);
+    plan.state = "approved"; plan.approvedAt = Date.now(); saveNow();
+    run(() => executePlan(deps.portFor(m), m, plan.id));
+    return c.json({ ok: true, plan: view(plan, m, deps.explorer) }, 202);
+  });
+
+  app.post("/api/plans/:id/retry", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const plan = db.plans[c.req.param("id")];
+    if (!plan || plan.mandateId !== m.id) return c.json({ error: "not found" }, 404);
+    if (plan.state !== "attention") return c.json({ error: `plan is ${plan.state}; only plans needing attention can be retried` }, 409);
+    run(() => executePlan(deps.portFor(m), m, plan.id));
+    return c.json({ ok: true, plan: view(plan, m, deps.explorer) }, 202);
+  });
+
+  app.get("/api/plans", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    return c.json({ plans: Object.values(db.plans).filter((p) => p.mandateId === m.id).sort((a, b) => b.createdAt - a.createdAt).map((p) => view(p, m, deps.explorer)) });
+  });
+
+  app.get("/api/plans/:id", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const plan = db.plans[c.req.param("id")];
+    if (!plan || plan.mandateId !== m.id) return c.json({ error: "not found" }, 404);
+    return c.json(view(plan, m, deps.explorer));
+  });
+
+  return app;
+}
+
+/** Everything /proof shows. Public: no tokens, no private data; the customer is named only with their consent. */
+export async function proofData(deps: AppDeps) {
+  const plans = Object.values(db.plans);
+  const mandates = Object.values(db.mandates);
+  const groups = plans.flatMap((p) => p.groups.map((g) => ({ plan: p.id, ...g })));
+  const paidItems = plans.flatMap((p) => p.items.filter((i) => i.status === "paid").map((i) => ({ plan: p.id, ...i })));
+  return {
+    mode: deps.mode, network: deps.network, explorer: deps.explorer ?? null, attributionTag: deps.tag ?? null,
+    honesty: deps.mode === "sim" ? "SIMULATION: no real money and no on-chain transactions. Hashes below are simulated." : "LIVE on Celo. Every hash links to the explorer.",
+    mandates: mandates.map((m) => ({ id: m.id, label: m.label, status: m.status, ownerWallet: m.ownerWallet, grantTx: m.grantTx ?? null, revokeTx: m.revokeTx ?? null, expiresAt: m.expiresAt, customer: m.customer?.consent ? { name: m.customer.name, role: m.customer.role } : null, payees: m.payees.length })),
+    totals: { plans: plans.length, plansDone: plans.filter((p) => p.state === "done").length, payouts: paidItems.length, distinctRecipients: new Set(paidItems.map((i) => i.payeeAddress.toLowerCase())).size, volumeUsd: paidItems.reduce((s, i) => s + usd(i.usd6), 0), swaps: groups.filter((g) => g.swapTx).length, swapsTagged: groups.filter((g) => g.taggedSwap).length },
+    swaps: db.swaps.slice(-50).reverse(),
+    recentPayouts: paidItems.slice(-50).reverse().map((i) => ({ plan: i.plan, to: i.payeeAddress, currency: i.currency, token: LOCALS[i.currency].symbol, usd: usd(i.usd6), local: i.paidLocal ? Number(i.paidLocal) / 10 ** LOCALS[i.currency].decimals : null, tx: i.payoutTx ?? null })),
+    decisions: db.decisions.slice(-40).reverse(),
+  };
+}

@@ -5,3 +5,9 @@ node_modules
 data
 docs
 *.log
+artifacts
+cache
+types
+evidence
+test
+contracts

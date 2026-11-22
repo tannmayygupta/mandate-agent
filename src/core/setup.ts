@@ -59,14 +59,26 @@ export function setupCalls(router: Address, cfg: OnchainConfig): Call[] {
   ];
 }
 
-/** What the agent's session key is allowed to do, in Altana's permission format. Config methods are deliberately absent. */
-export function sessionPermissions(router: Address, cfg: OnchainConfig, signatures: readonly string[]) {
-  return {
-    calls: signatures.map((signature) => ({ to: router, signature })),
-    // the token the router pulls from the owner's wallet is capped at the session level too (defence in depth, exact semantics verified on testnet)
-    spend: [
-      { limit: cfg.releaseLimit.dailyMax, period: "day" as const, token: cfg.releaseLimit.token },
-      ...cfg.payLimits.map((l) => ({ limit: l.dailyMax, period: "day" as const, token: l.token })),
-    ],
-  };
+export interface FeeBudget {
+  /** token the Altana relay charges its fee in; omit for the native token (CELO). The fee is paid from the session's cap. */
+  token?: Address;
+  /** per UTC day, in the fee token's base units */
+  limit: bigint;
+}
+
+/**
+ * What the agent's session key is allowed to do, in Altana's permission format. Config methods are deliberately absent
+ * (and tested to be). Spend caps: the token the router pulls from the owner's wallet is capped at the session level too
+ * (defence in depth; exact semantics are measured on testnet by scripts/sepolia-e2e.ts), plus the relay-fee budget.
+ */
+export function sessionPermissions(router: Address, cfg: OnchainConfig, signatures: readonly string[], fee: FeeBudget) {
+  const spend: { limit: bigint; period: "day"; token?: Address }[] = [
+    { limit: cfg.releaseLimit.dailyMax, period: "day", token: cfg.releaseLimit.token },
+    ...cfg.payLimits.map((l) => ({ limit: l.dailyMax, period: "day" as const, token: l.token })),
+  ];
+  const sameToken = (a?: Address, b?: Address) => (a ? a.toLowerCase() : "") === (b ? b.toLowerCase() : "");
+  const existing = spend.find((s) => sameToken(s.token, fee.token));
+  if (existing) existing.limit += fee.limit; // the fee comes out of the same cap, so add room for it
+  else spend.push({ limit: fee.limit, period: "day", ...(fee.token ? { token: fee.token } : {}) });
+  return { calls: signatures.map((signature) => ({ to: router, signature })), spend };
 }
