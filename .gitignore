@@ -22,3 +22,8 @@ Thumbs.db
 
 # runtime state
 data/
+
+# hardhat build output
+artifacts/
+cache/
+types/

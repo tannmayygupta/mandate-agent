@@ -10,6 +10,7 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "web/**/*.ts", "test/**/*.ts"]
+  "include": ["hardhat.config.ts", "artifacts/**/*.d.ts", "src/**/*.ts", "scripts/**/*.ts", "web/**/*.ts", "test/**/*.ts"]
 }
+
 

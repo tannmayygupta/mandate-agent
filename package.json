@@ -1,34 +1,41 @@
 {
-  "name": "mandate-agent",
-  "version": "0.1.0",
-  "description": "Mandate: an AI paymaster that pays your global team in their own currency while you keep the keys. Altana session keys, Textile FX, x402, Self Agent ID on Celo.",
-  "private": true,
-  "type": "module",
-  "engines": { "node": ">=22" },
-  "scripts": {
-    "start": "tsx src/server.ts",
-    "dev": "tsx watch src/server.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts",
-    "wallet:new": "node scripts/gen-wallet.mjs",
-    "register8004": "tsx scripts/register8004.ts",
-    "altana:smoke": "tsx scripts/altana-smoke.ts"
-  },
-  "dependencies": {
-    "@altananetwork/sdk": "1.1.0",
-    "@celo/attribution-tags": "0.5.0",
-    "@hono/node-server": "^2.1.6",
-    "@x402/core": "2.30.0",
-    "@x402/evm": "2.30.0",
-    "@x402/fetch": "2.30.0",
-    "@x402/hono": "2.30.0",
-    "dotenv": "^18.0.9",
-    "hono": "4.13.17",
-    "tsx": "^4.23.15",
-    "viem": "2.57.11"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "^5.6.0"
-  }
+    "name":  "mandate-agent",
+    "version":  "0.1.0",
+    "description":  "Mandate: an AI paymaster that pays your global team in their own currency while you keep the keys. Altana session keys, Textile FX, x402, Self Agent ID on Celo.",
+    "private":  true,
+    "type":  "module",
+    "engines":  {
+                    "node":  "\u003e=22"
+                },
+    "scripts":  {
+                    "start":  "tsx src/server.ts",
+                    "dev":  "tsx watch src/server.ts",
+                    "typecheck":  "tsc --noEmit",
+                    "test":  "tsx --test test/*.test.ts",
+                    "wallet:new":  "node scripts/gen-wallet.mjs",
+                    "register8004":  "tsx scripts/register8004.ts",
+                    "altana:smoke":  "tsx scripts/altana-smoke.ts",
+                    "test:contracts":  "hardhat test nodejs",
+                    "contracts:build":  "hardhat build",
+                    "contracts:mutate":  "node scripts/mutate-router.mjs"
+                },
+    "dependencies":  {
+                         "@altananetwork/sdk":  "1.1.0",
+                         "@celo/attribution-tags":  "0.5.0",
+                         "@hono/node-server":  "^2.1.6",
+                         "@x402/core":  "2.30.0",
+                         "@x402/evm":  "2.30.0",
+                         "@x402/fetch":  "2.30.0",
+                         "@x402/hono":  "2.30.0",
+                         "dotenv":  "^18.0.9",
+                         "hono":  "4.13.17",
+                         "tsx":  "^4.23.15",
+                         "viem":  "2.57.11"
+                     },
+    "devDependencies":  {
+                            "@nomicfoundation/hardhat-toolbox-viem":  "5.0.7",
+                            "@types/node":  "^22.0.0",
+                            "hardhat":  "3.22.0",
+                            "typescript":  "^5.6.0"
+                        }
 }

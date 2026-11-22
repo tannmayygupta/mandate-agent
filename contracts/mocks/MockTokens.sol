@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+/// Test-only tokens. NOT deployed anywhere.
+
+/// Standard ERC-20 behaviour (returns bool).
+contract MockERC20 {
+    string public name;
+    uint8 public immutable decimals;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    constructor(string memory n, uint8 d) {
+        name = n;
+        decimals = d;
+    }
+
+    function mint(address to, uint256 amt) external {
+        balanceOf[to] += amt;
+    }
+
+    function approve(address s, uint256 a) external returns (bool) {
+        allowance[msg.sender][s] = a;
+        return true;
+    }
+
+    function transfer(address to, uint256 a) external returns (bool) {
+        balanceOf[msg.sender] -= a;
+        balanceOf[to] += a;
+        return true;
+    }
+
+    function transferFrom(address f, address to, uint256 a) external returns (bool) {
+        uint256 al = allowance[f][msg.sender];
+        require(al >= a, "allowance");
+        allowance[f][msg.sender] = al - a;
+        balanceOf[f] -= a;
+        balanceOf[to] += a;
+        return true;
+    }
+}
+
+/// transferFrom returns NOTHING (like the original USDT).
+contract NoReturnToken {
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amt) external {
+        balanceOf[to] += amt;
+    }
+
+    function approve(address s, uint256 a) external {
+        allowance[msg.sender][s] = a;
+    }
+
+    function transferFrom(address f, address to, uint256 a) external {
+        require(allowance[f][msg.sender] >= a, "allowance");
+        allowance[f][msg.sender] -= a;
+        balanceOf[f] -= a;
+        balanceOf[to] += a;
+    }
+}
+
+/// transferFrom returns false instead of reverting.
+contract FalseToken {
+    function transferFrom(address, address, uint256) external pure returns (bool) {
+        return false;
+    }
+}
