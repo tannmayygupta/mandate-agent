@@ -1,31 +1,90 @@
 # Mandate
 
-**Pay your global team in their own currency. An AI paymaster does the work, you keep the keys, and the chain enforces the limits.**
+**Pay your global team in their own currency. An AI agent runs the payroll; you keep the keys; the chain enforces the limits.**
 
-Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 Nov to 7 Dec 2026). Tracks: Stablecoin Corridors (Textile FX) and Altana Agent Wallets as primary; Self Agent ID as an add-on.
+Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 Nov to 7 Dec 2026). Tracks: Stablecoin Corridors (Textile FX) and Altana Agent Wallets as primary; Self Agent ID as an add-on if registration proves possible.
 
-> Status: day 1 of the build. This README is updated as real, verified mainnet evidence appears; nothing is claimed here that has not been verified.
+> **Status (updated as evidence arrives; nothing here is claimed without a way to check it)**
+> The contract, planner, payout engine, API and dashboard are built and tested (table below). **Not yet done:** the Altana relay path and Textile conversions have not yet run for real; there is no mainnet deployment, no real payout and no named customer yet. Each is a dated gate in [the plan](#roadmap-and-gates). This file will say so until that changes.
 
 ## The problem
-Teams, DAOs and communities pay people in many countries every month. Wires are slow and costly, access to naira or rupiah is hard, and nobody dares give an AI agent their money or keys. Mandate makes agent-run payouts safe to adopt: the owner signs a mandate (payees, caps, currencies, expiry), the agent can only act inside it, and every payout is provable.
+Teams, DAOs and communities pay people in many countries every month. Wires are slow and costly, naira and rupiah are hard to get, and nobody dares hand an AI agent their money or keys. So payroll stays manual. Mandate makes agent-run payouts safe enough to adopt: the owner signs a *mandate* (who may be paid, how much, until when), the agent can only act inside it, and every payout can be checked on chain.
 
-## How it works (design)
-1. The owner holds funds in their own **Altana** smart agentic wallet and grants the desk agent a **session key**: spend cap, allowlist, expiry, revocable in one transaction.
-2. A **PayoutRouter** contract (new, in `contracts/`) limits *who* can be paid, which Altana's call allowlist alone cannot express.
-3. The agent plans a payroll, gets **Textile FX** firm quotes (USD₮ to cNGN, IDRX, wBRL, wARS, wCOP), converts with a tagged swap and pays each payee.
-4. Other agents can buy a payout over **x402**; **Self Agent ID** decides which agents are served and at what limit.
-5. A public proof page and verifier recompute every claim from the chain.
+## How it works
 
-## Disclosure: what is ported and what is new
-The hackathon rules say code is written during the hackathon (from 20 Nov). To save time on plumbing, `src/kit/` is **ported from the builder's earlier project Puente** ([github.com/tannmayygupta/puente-agent](https://github.com/tannmayygupta/puente-agent), written 8 to 9 Nov 2026 for a previous hackathon): chain access and transaction queue, the attribution-tag wiring, the Textile RFQ client, the buy client, the ERC-8004 helper, a simulated-chain test harness and a JSON store. These files were adapted here for new corridors (cNGN, IDRX) and a new data model. **Everything else is new in this repository**: mandates and plans, the Altana integration, the PayoutRouter contract, the planner and executor, the API and dashboard, and the tests that cover them.
+```
+ owner's Altana wallet (owner keeps custody)               desk wallet (the agent's EOA)
+ ───────────────────────────────────────────               ─────────────────────────────
+  1. release  ──[session key → PayoutRouter.release]──────▶  holds USDT only between steps 1 and 3
+                                                              2. swap USDT → cNGN / IDRX / wBRL …
+  3. ◀───────────────── return (direct tx) ──────────────────   at Textile FX (firm quote, tagged tx)
+  4. pay      ──[session key → PayoutRouter.payBatch]─────▶  recipients (allowlisted on chain)
+```
+
+* **The owner's funds sit in their own Altana smart agentic wallet.** The agent holds a *session key* that can only call three router methods (`release`, `pay`, `payBatch`), with spend caps and an expiry, revocable by the owner.
+* **`PayoutRouter` (new, `contracts/`) fixes what Altana's allowlist cannot express**: *who* may be paid. Per owner it enforces a payee allowlist, per-payout and per-UTC-day limits per token, one-time payment references (no double pay), an expiry, a pause switch, and that released funds can only go to one owner-chosen desk address. It holds no funds, has no admin and no upgrade path.
+* **Conversion is a direct, top-level transaction from the desk wallet** carrying our ERC-8021 tag at the tail of the calldata (the form Celo's indexer reads). One release, one swap, one return and one batch payout per currency per payroll run.
+* Every step is persisted; a crash resumes at the right step; any failure after money moves returns it to the owner; payments are idempotent through on-chain references.
+
+### Trust model, stated plainly
+| Actor | Can | Cannot |
+|---|---|---|
+| Agent session key | call `release`/`pay`/`payBatch` within the router's and Altana's caps until expiry | add a payee, raise a limit, pause/unpause, call any other contract or method (asserted on testnet, see [Sepolia run](#verification)) |
+| Desk wallet (agent) | convert and return funds in flight | pay anyone directly as part of the flow: the final hop is always a router call from the owner's wallet |
+| This server | build and execute plans inside the mandate | pause, revoke or reconfigure (those need the owner's own key, by design) |
+| Owner | everything, any time, with their own key | |
+
+**Worst case if the agent's keys are stolen:** the thief can release up to the owner's per-day release cap into the desk and walk away with it; they cannot pay arbitrary addresses from the owner's wallet. Owners should set the cap to what a payroll actually needs. Limits are fixed **UTC-day windows**, so across midnight UTC up to 2x a daily cap can move in a few seconds; this is documented, tested, and a deliberate simplification.
+
+## Verification
+Everything below runs offline unless marked. `npm install --ignore-scripts && npm run contracts:build`.
+
+| Claim | Command | Result today |
+|---|---|---|
+| Contract rules hold (every refusal, boundaries, owner isolation, odd tokens, suffix-tolerance) | `npm run test:contracts` | 18 unit tests pass (28 in the whole contract suite) |
+| Off-chain pre-check equals the contract | differential fuzz inside the above: 3 seeds x 1,500 random operations (pay, batch, release, config, pause, expiry, time jumps across UTC days), exact outcomes and balances compared; the test fails if any rule is not exercised | pass |
+| The tests can actually fail | `npm run contracts:mutate` injects 14 realistic bugs (off-by-one caps, dropped payee check, dropped idempotency, wrong destination, ...) | 14/14 caught (one real gap in my tests was found and closed this way) |
+| Payout engine: parsing, validation, exact accounting, every failure branch, crash/resume, lost receipts, ordering | `npm test` | 41 tests pass |
+| Engine against the **real contract bytecode** (not the model) incl. owner pausing mid-flight | in `npm run test:contracts` | 7 scenarios pass |
+| Production dependencies | `npm audit --omit=dev` | 0 vulnerabilities (dev tooling, Hardhat's `zod`, has advisories that do not ship) |
+| **Altana relay, session limits, tag survival, spend caps vs router pulls, revoke (Celo Sepolia)** | `npm run sepolia:e2e` | **not run yet: waiting for testnet funds** |
+| **Textile conversion, mainnet router, real payouts** | see gates | **not done** |
+
+`SIM=1 npm start` runs the whole product on an in-memory chain. **Every page labels simulation mode, and simulated transaction hashes are rendered as `sim #n`, never as hashes.**
+
+## Tracks and requirements
+| Track | Requirement | Where it is met | Status |
+|---|---|---|---|
+| Corridors (Textile) | tagged Textile conversion on mainnet, used in the flow | desk wallet swap with tag at calldata tail (`src/live/livePort.ts`, `src/kit/textile.ts`) | **pending G1** |
+| Corridors | payment in local stablecoin to a recipient outside the team | `router.payBatch` to payees | **pending a real customer** |
+| Corridors / all | ERC-8004 identity for the agent | `scripts/register8004.ts` | pending tag + gas |
+| Altana | non-custodial wallet, session key with cap + allowlist + expiry, revocable | `src/live/altana.ts`, `src/core/setup.ts`, `scripts/sepolia-e2e.ts` | **pending G0** |
+| Self Agent ID | verifier gating a paid x402 service | not started; decision at G2 (2 Dec) | add-on |
+
+## Disclosure: what is ported, what is new, how it was built
+* The hackathon rules say code is written during the hackathon (from 20 Nov). `src/kit/` (chain access, the tag wiring, a Textile RFQ client, an x402 buy client, an ERC-8004 helper, a JSON store and a simulation harness) is **ported from my earlier project Puente** ([github.com/tannmayygupta/puente-agent](https://github.com/tannmayygupta/puente-agent), written 8 to 9 Nov 2026) and adapted for new corridors. **Everything else is new in this repository**: `contracts/`, `src/core/` (policy model, planner, engine, setup), `src/live/` (Altana + Celo port), `src/app.ts` and `src/web/`, and all tests.
+* AI-assisted development (Claude Code) was used throughout, with every claim above backed by a runnable check.
 
 ## Run
 ```bash
 npm install --ignore-scripts
-npm run wallet:new && npm run wallet:new -- --name TEST_OWNER
-npm run typecheck && npm test
-npm run altana:smoke      # Celo Sepolia: grant, execute, refuse, revoke, tag survival
+npm run contracts:build
+npm run typecheck && npm test && npm run test:contracts
+SIM=1 npm start                     # simulation; owner token printed on the page
+npm run wallet:new && npm run wallet:new -- --name TEST_OWNER && npm run wallet:new -- --name SESSION
+npm run sepolia:e2e                 # free test funds only
+npm run deploy:router -- --dry      # mainnet deployment (needs ATTRIBUTION_CODE); then `npm run verify:router`
 ```
+
+## Roadmap and gates
+| Gate | Date | What decides it |
+|---|---|---|
+| G0 | after testnet funds | does the Altana relay work as documented; is our tag at the tail of relayed transactions (measured per transaction, never assumed) |
+| G1 | 30 Nov | one real tagged Textile conversion and one payout to a recipient outside the team |
+| G2 | 2 Dec | Self Agent ID go / no-go |
+| Submit | 5 Dec (IST evening) | deadline 7 Dec 09:00 GMT |
+
+Known open risks: Altana's relay may not preserve a tag at the calldata tail (design already puts the conversion, the transaction that must be tagged, on the desk wallet's direct path); Textile needs an API key for the owner-side proof flow; a named customer is not yet secured.
 
 ## License
 MIT
