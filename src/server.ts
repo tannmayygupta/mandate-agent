@@ -58,7 +58,8 @@ if (SIM) {
     }
     return p;
   };
-  deps = { mode: "live", network: net.name, portFor, explorer: net.explorer, tag: net.countsForHackathon ? ENV.attribution : undefined };
+  const identity = await import("./kit/identity.js");
+  deps = { mode: "live", network: net.name, portFor, explorer: net.explorer, tag: net.countsForHackathon ? ENV.attribution : undefined, registration: () => identity.registrationFile(db.agentId), adminToken: process.env.ADMIN_TOKEN };
 
   // crash recovery: finish anything that was in flight, then return stray funds from the desk to the owners
   void (async () => {

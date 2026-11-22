@@ -13,6 +13,7 @@ import { db, saveNow, type Mandate, type Plan } from "./kit/store.js";
 import type { Port } from "./core/ports.js";
 import { buildPlan, parsePayroll } from "./core/planner.js";
 import { executePlan } from "./core/engine.js";
+import { validateBundle } from "./mandateBundle.js";
 import { dashboardHtml } from "./web/dashboard.js";
 import { proofHtml } from "./web/proof.js";
 
@@ -27,6 +28,10 @@ export interface AppDeps {
   tag?: string;
   /** background runner (tests inject one that can be awaited) */
   run?: (fn: () => Promise<unknown>) => void;
+  /** ERC-8004 registration file for the desk agent (served at /agent.json); absent in simulation */
+  registration?: () => unknown;
+  /** operator token for POST /admin/mandates (import a mandate bundle). Unset = the route does not exist. */
+  adminToken?: string;
 }
 
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -96,6 +101,20 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/api/proof", async (c) => c.json(await proofData(deps)));
   app.get("/proof", async (c) => c.html(proofHtml(await proofData(deps), deps)));
   app.get("/", (c) => c.html(dashboardHtml({ mode: deps.mode, network: deps.network })));
+  app.get("/agent.json", (c) => (deps.registration ? c.json(deps.registration() as object) : c.json({ error: "no agent identity in simulation mode" }, 404)));
+
+  // ---------------- operator: import a mandate bundle (made by `npm run owner -- init`; contains no secrets) ----------------
+  app.post("/admin/mandates", async (c) => {
+    if (!deps.adminToken) return c.json({ error: "not found" }, 404);
+    if (!same(hashToken(c.req.header("x-admin-token") ?? ""), hashToken(deps.adminToken))) return c.json({ error: "unauthorized" }, 401);
+    const raw = await c.req.json().catch(() => null);
+    const res = validateBundle(raw);
+    if (!res.ok) return c.json({ ok: false, errors: res.errors }, 422);
+    const prev = db.mandates[res.mandate.id];
+    db.mandates[res.mandate.id] = { ...res.mandate, createdAt: prev?.createdAt ?? res.mandate.createdAt };
+    saveNow();
+    return c.json({ ok: true, id: res.mandate.id, replaced: !!prev });
+  });
 
   // ---------------- owner ----------------
   app.get("/api/mandate", async (c) => {

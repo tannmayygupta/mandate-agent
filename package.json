@@ -20,7 +20,8 @@
                     "contracts:mutate":  "node scripts/mutate-router.mjs",
                     "deploy:router":  "tsx scripts/deploy-router.ts",
                     "sepolia:e2e":  "tsx scripts/sepolia-e2e.ts",
-                    "verify:router":  "tsx scripts/verify-router.ts"
+                    "verify:router":  "tsx scripts/verify-router.ts",
+                    "owner":  "tsx scripts/owner.ts"
                 },
     "dependencies":  {
                          "@altananetwork/sdk":  "1.1.0",

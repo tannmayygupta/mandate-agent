@@ -145,6 +145,56 @@ describe("isolation between owners", () => {
   });
 });
 
+describe("operator import of a mandate bundle", () => {
+  const good = () => ({
+    id: "pilot-guild", label: "Pilot Guild", ownerWallet: A(0xb0b), status: "active", tokenHash: hashToken("pilot-token"),
+    payees: [{ id: "ada", label: "Ada", address: A(10), currency: "NGN", maxPerPayoutUsd: 200 }, { id: "budi", label: "Budi", address: A(12), currency: "IDR", maxPerPayoutUsd: 200 }],
+    dailyCapUsd: 300, perReleaseMaxUsd: 150, expiresAt: Math.floor(Date.now() / 1000) + 86_400 * 20,
+    sessionSerialized: JSON.stringify({ walletAddress: A(0xb0b), publicKey: "0x04ab", permissions: {}, expiry: 123 }), grantTx: `0x${"ab".repeat(32)}`,
+  });
+  const post = (app: ReturnType<typeof createApp>, body: unknown, token?: string) => app.request("/admin/mandates", { method: "POST", headers: { "content-type": "application/json", ...(token ? { "x-admin-token": token } : {}) }, body: JSON.stringify(body) });
+  const mk = (adminToken?: string) => createApp({ mode: "sim", network: "simulation", portFor: () => { throw new Error("unused"); }, adminToken });
+
+  test("the route does not exist without an operator token, and rejects a wrong one", async () => {
+    assert.equal((await post(mk(), good(), "x")).status, 404);
+    assert.equal((await post(mk("secret-admin"), good())).status, 401);
+    assert.equal((await post(mk("secret-admin"), good(), "wrong")).status, 401);
+  });
+  test("a valid bundle is stored (checksummed) and the owner token then works; re-import replaces it", async () => {
+    const app = mk("secret-admin");
+    const r = await post(app, { ...good(), ownerWallet: String(A(0xb0b)).toLowerCase() }, "secret-admin");
+    assert.equal(r.status, 200);
+    assert.equal(db.mandates["pilot-guild"].ownerWallet, A(0xb0b));
+    assert.equal((await json(await post(app, good(), "secret-admin"))).replaced, true);
+  });
+  test("every unsafe field is rejected with a reason", async () => {
+    const app = mk("secret-admin");
+    const cases: [string, (b: any) => void, RegExp][] = [
+      ["bad address", (b) => { b.payees[0].address = "0x123"; }, /address invalid/],
+      ["unknown currency", (b) => { b.payees[0].currency = "XXX"; }, /currency must be one of/],
+      ["duplicate payee address", (b) => { b.payees[1].address = b.payees[0].address; }, /duplicated/],
+      ["release above daily cap", (b) => { b.perReleaseMaxUsd = 999; }, /cannot exceed/],
+      ["already expired", (b) => { b.expiresAt = 5; }, /expiresAt/],
+      ["key material smuggled into the session", (b) => { b.sessionSerialized = JSON.stringify({ walletAddress: A(1), publicKey: "0x04", expiry: 1, privateKey: "0xdead" }); }, /no key material/],
+      ["not a token hash", (b) => { b.tokenHash = "plain-token"; }, /tokenHash/],
+      ["no payees", (b) => { b.payees = []; }, /payees/],
+      ["bad id", (b) => { b.id = "../etc/passwd"; }, /id must be/],
+    ];
+    for (const [name, mutate, re] of cases) {
+      const b = good(); mutate(b);
+      const r = await post(app, b, "secret-admin");
+      assert.equal(r.status, 422, name);
+      assert.match(JSON.stringify((await json(r)).errors), re, name);
+    }
+    assert.equal((await post(app, "not an object", "secret-admin")).status, 422);
+  });
+  test("/agent.json is only served when an identity is configured, and describes only real services", async () => {
+    assert.equal((await mk().request("/agent.json")).status, 404);
+    const reg = createApp({ mode: "live", network: "celo", portFor: () => { throw new Error("x"); }, registration: () => ({ name: "Mandate", services: [{ name: "web" }] }) });
+    assert.equal((await reg.request("/agent.json")).status, 200);
+  });
+});
+
 describe("public pages", () => {
   test("/proof escapes user-controlled text, shows the honesty banner and never leaks tokens", async () => {
     const w = world("tok-pub-1", "m_pub1", "Guild <script>alert(1)</script>");

@@ -41,10 +41,10 @@ Everything below runs offline unless marked. `npm install --ignore-scripts && np
 
 | Claim | Command | Result today |
 |---|---|---|
-| Contract rules hold (every refusal, boundaries, owner isolation, odd tokens, suffix-tolerance) | `npm run test:contracts` | 18 unit tests pass (28 in the whole contract suite) |
+| Contract rules hold (every refusal, boundaries, owner isolation, odd tokens, suffix-tolerance) | `npm run test:contracts` | 18 unit tests pass (31 in the whole contract suite, including the owner operations) |
 | Off-chain pre-check equals the contract | differential fuzz inside the above: 3 seeds x 1,500 random operations (pay, batch, release, config, pause, expiry, time jumps across UTC days), exact outcomes and balances compared; the test fails if any rule is not exercised | pass |
 | The tests can actually fail | `npm run contracts:mutate` injects 14 realistic bugs (off-by-one caps, dropped payee check, dropped idempotency, wrong destination, ...) | 14/14 caught (one real gap in my tests was found and closed this way) |
-| Payout engine: parsing, validation, exact accounting, every failure branch, crash/resume, lost receipts, ordering | `npm test` | 41 tests pass |
+| Payout engine: parsing, validation, exact accounting, every failure branch, crash/resume, lost receipts, ordering | `npm test` | 45 tests pass |
 | Engine against the **real contract bytecode** (not the model) incl. owner pausing mid-flight | in `npm run test:contracts` | 7 scenarios pass |
 | Production dependencies | `npm audit --omit=dev` | 0 vulnerabilities (dev tooling, Hardhat's `zod`, has advisories that do not ship) |
 | **Altana relay, session limits, tag survival, spend caps vs router pulls, revoke (Celo Sepolia)** | `npm run sepolia:e2e` | **not run yet: waiting for testnet funds** |
@@ -64,6 +64,17 @@ Everything below runs offline unless marked. `npm install --ignore-scripts && np
 ## Disclosure: what is ported, what is new, how it was built
 * The hackathon rules say code is written during the hackathon (from 20 Nov). `src/kit/` (chain access, the tag wiring, a Textile RFQ client, an x402 buy client, an ERC-8004 helper, a JSON store and a simulation harness) is **ported from my earlier project Puente** ([github.com/tannmayygupta/puente-agent](https://github.com/tannmayygupta/puente-agent), written 8 to 9 Nov 2026) and adapted for new corridors. **Everything else is new in this repository**: `contracts/`, `src/core/` (policy model, planner, engine, setup), `src/live/` (Altana + Celo port), `src/app.ts` and `src/web/`, and all tests.
 * AI-assisted development (Claude Code) was used throughout, with every claim above backed by a runnable check.
+
+## For the owner
+Everything that can change or stop a mandate runs on the owner's machine with the owner's own key; the server cannot do any of it.
+```bash
+npm run owner -- init --label "Acme DAO" --payees payees.json --daily 500 --release 250 --days 30
+                      # setup + session grant; prints the owner token once; writes a bundle with no secrets
+npm run owner -- status | pause | resume | extend --days 30
+npm run owner -- revoke --bundle mandate-bundle-<id>.json     # pauses on chain AND revokes the session key
+npm run owner -- add-payee --bundle F --label Ada --address 0x.. --currency NGN --max 200
+```
+The operator imports the bundle with `POST /admin/mandates` (enabled only when `ADMIN_TOKEN` is set; every field is validated and a session blob containing key material is rejected).
 
 ## Run
 ```bash

@@ -19,14 +19,14 @@ export function registrationFile(agentId?: string | number) {
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "Mandate",
-    description: "An AI paymaster that pays a team in their own currency (cNGN, IDRX, wBRL, wARS, wCOP) while the owner keeps custody: Altana session keys enforce caps, allowlists and expiry onchain, conversions run on Textile FX, other agents can buy payouts over x402.",
+    // Only describe what exists. Add x402 services here when (and only when) they are live.
+    description: "An AI paymaster that runs cross-border payroll: it converts USDT into a team's local stablecoins (cNGN, IDRX, wBRL, ...) at Textile FX and pays them, while the owner keeps custody in an Altana wallet and the PayoutRouter contract enforces payees and caps on chain.",
     image: `${base}/logo.svg`,
     services: [
       { name: "web", endpoint: base },
-      { name: "x402", endpoint: `${base}/v1/pay`, version: "2" },
-      { name: "OpenAPI-lite", endpoint: `${base}/api/config` },
+      { name: "proof", endpoint: `${base}/proof` },
     ],
-    x402Support: true,
+    x402Support: false,
     active: true,
     supportedTrust: ["reputation"],
     payTo: AGENT,
