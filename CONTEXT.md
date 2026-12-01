@@ -59,6 +59,16 @@ _Avoid_: request, order.
 The real human behind an agent, identified by the Self nullifier. Limits are per person: all of a person's agents share one allowance.
 _Avoid_: user, wallet (a person can own several agents).
 
+**Intake**
+An optional way to read the owner's approved hours from a tracker by signing in through Agent Vault (tokens only; the agent never sees the password). Its output is text that becomes a proposal.
+_Avoid_: import, scraper.
+
+**Refusal drill**
+One of five checks (`src/core/refusals.ts`) that an action is refused, run against a live mandate without moving money, with the layer that refused. A drill that cannot run is "not run", never a pass.
+
+**Mandate card**
+The public, read-from-the-chain view of what an agent may do (`/mandate`): limits, who may be paid, state. Payee names are never shown.
+
 **Run evidence**
 A file `evidence/<network>-run-<n>.json` of recorded hashes, addresses and amounts that `npm run verify` re-checks against the chain.
 
