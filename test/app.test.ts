@@ -220,7 +220,7 @@ describe("public pages", () => {
     const { app } = appFor({ m_pub2: w.port });
     const m = await json(await app.request("/api/mandate", { headers: bearer("tok-pub-2") }));
     assert.ok(m.payees.some((p: any) => p.label.includes("<img")), "API returns data as data");
-    const page = await (await app.request("/")).text();
+    const page = await (await app.request("/app")).text();
     assert.ok(page.includes("const esc=") && page.includes("esc(p.label)"), "client renders labels through esc()");
     assert.ok(!/innerHTML\s*=\s*[^;]*\bp\.label\b(?![^;]*esc)/.test(page));
   });

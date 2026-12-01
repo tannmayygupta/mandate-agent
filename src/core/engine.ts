@@ -81,6 +81,11 @@ async function refund(port: Port, plan: Plan, g: GroupRun, why: string): Promise
   }
 }
 
+/** The price floor: the least local currency a swap may deliver, given what the preview promised. Below it the swap is not executed. */
+export const minBuyFor = (expected: bigint, slippageBps: number): bigint => (expected * BigInt(10_000 - slippageBps)) / 10_000n;
+/** Would a firm quote delivering `offered` be accepted? */
+export const quoteAcceptable = (expected: bigint, offered: bigint, slippageBps: number): boolean => offered >= minBuyFor(expected, slippageBps);
+
 async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number): Promise<void> {
   const local = LOCALS[g.currency];
   const localToken = port.tokens.local[g.currency];
@@ -106,7 +111,7 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
   // ---- 2. swap (desk, direct, tagged) ----
   if (g.state === "released") {
     const expected = items.reduce((s, it) => s + BigInt(it.estLocal ?? "0"), 0n);
-    const minBuy = (expected * BigInt(10_000 - slippageBps)) / 10_000n;
+    const minBuy = minBuyFor(expected, slippageBps);
     // the release is mined, but a lagging RPC may not show the balance yet
     for (let i = 0; i < 12 && (await port.balanceOf(port.usdt, port.desk)) < usd6; i++) await sleep(1000);
     let out: SwapOut;

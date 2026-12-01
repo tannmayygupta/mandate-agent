@@ -15,13 +15,19 @@ import { buildPlan, parsePayroll } from "./core/planner.js";
 import { executePlan } from "./core/engine.js";
 import { validateBundle } from "./mandateBundle.js";
 import { dashboardHtml } from "./web/dashboard.js";
+import { cardPageHtml, landingHtml, refusalsHtml } from "./web/site.js";
+import { buildCard } from "./core/card.js";
+import { runRefusals } from "./core/refusals.js";
 import { proofHtml } from "./web/proof.js";
 import { mountGateway, type GatewayDeps } from "./gateway/routes.js";
 import type { RouterSummary } from "./core/chainProof.js";
+import type { IntakePort, IntakeSource } from "./intake/agentVault.js";
 
 export interface AppDeps {
   /** other agents' entry point (x402 quotes, Self-verified proposals). Absent = the routes do not exist. */
   gateway?: GatewayDeps;
+  /** optional: read the owner's approved hours by signing in through Agent Vault. Absent = the route does not exist. */
+  intake?: { sources: IntakeSource[]; port: IntakePort };
   mode: "sim" | "live";
   network: string;
   /** the Port for a mandate (sim: one in-memory port; live: owner wallet + session key + desk) */
@@ -106,7 +112,22 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/api/proof", async (c) => c.json(await proofData(deps)));
   app.get("/proof", async (c) => c.html(proofHtml(await proofData(deps), deps)));
-  app.get("/", (c) => c.html(dashboardHtml({ mode: deps.mode, network: deps.network })));
+  // ---- public site: only mandates whose owner agreed to show them (always the demo mandate in simulation) ----
+  const ctx = { mode: deps.mode, network: deps.network, explorer: deps.explorer };
+  const showable = (m: Mandate) => m.status === "active" && (deps.mode === "sim" || m.customer?.consent === true);
+  const publicMandate = () => Object.values(db.mandates).find(showable);
+  const cardOf = async (m: Mandate | undefined) => { if (!m) return null; try { return await buildCard(deps.portFor(m), m); } catch { return null; } };
+  app.get("/", async (c) => {
+    const plans = Object.values(db.plans), paid = plans.flatMap((p) => p.items.filter((i) => i.status === "paid"));
+    return c.html(landingHtml(ctx, { card: await cardOf(publicMandate()), stats: { payouts: paid.length, recipients: new Set(paid.map((i) => i.payeeAddress.toLowerCase())).size, swaps: db.swaps.length } }));
+  });
+  app.get("/app", (c) => c.html(dashboardHtml({ mode: deps.mode, network: deps.network })));
+  app.get("/mandate", async (c) => c.html(cardPageHtml(ctx, await cardOf(publicMandate()))));
+  app.get("/mandate/:id", async (c) => { const m = db.mandates[c.req.param("id")]; const ok = !!m && showable(m); return c.html(cardPageHtml(ctx, ok ? await cardOf(m) : null), ok ? 200 : 404); });
+  app.get("/api/card/:id", async (c) => { const m = db.mandates[c.req.param("id")]; if (!m || !showable(m)) return c.json({ error: "not found" }, 404); return c.json(await buildCard(deps.portFor(m), m)); });
+  const drillsOf = async () => { const m = publicMandate(); if (!m) return null; try { return { m, drills: await runRefusals({ port: deps.portFor(m), mandate: m, identity: deps.gateway?.identity }) }; } catch { return null; } };
+  app.get("/refusals", async (c) => { const r = await drillsOf(); return c.html(refusalsHtml(ctx, r?.drills ?? null, r?.m.label)); });
+  app.get("/api/refusals", async (c) => { const r = await drillsOf(); return r ? c.json({ mandate: r.m.label, drills: r.drills }) : c.json({ error: "no public mandate" }, 404); });
   app.get("/agent.json", (c) => (deps.registration ? c.json(deps.registration() as object) : c.json({ error: "no agent identity in simulation mode" }, 404)));
 
   if (deps.gateway) mountGateway(app, deps, deps.gateway, view as never);
@@ -139,6 +160,7 @@ export function createApp(deps: AppDeps): Hono {
       onchain: { configured: pol.expiresAt > 0, paused: pol.paused, expiresAt: pol.expiresAt, desk: pol.desk, releaseRemainingTodayUsd: rem(port.usdt), dailyCapUsd: m.dailyCapUsd, perReleaseMaxUsd: m.perReleaseMaxUsd, payeesAllowlisted: m.payees.filter((p) => pol.payees.has(getAddress(p.address))).length },
       payees: m.payees.map((p) => ({ id: p.id, label: p.label, address: p.address, currency: p.currency, token: LOCALS[p.currency].symbol, maxPerPayoutUsd: p.maxPerPayoutUsd, onchain: pol.payees.has(getAddress(p.address)) })),
       grantTx: m.grantTx, revokeTx: m.revokeTx, explorer: deps.explorer,
+      intake: (deps.intake?.sources ?? []).map((s) => ({ id: s.id, label: s.label })),
       limits: { minConversionUsd: PARAMS.perPayoutMinUsd, maxItems: PARAMS.planMaxItems, slippageBps: PARAMS.payrollSlippageBps },
     });
   });
@@ -153,6 +175,24 @@ export function createApp(deps: AppDeps): Hono {
     if (!res.ok) return c.json({ ok: false, errors: res.errors }, 422);
     db.plans[res.plan.id] = res.plan; saveNow();
     return c.json({ ok: true, plan: view(res.plan, m, deps.explorer), warnings: res.warnings });
+  });
+
+  // read the owner's approved hours from their tracker THROUGH Agent Vault (the agent never sees the password); the result is a PREVIEW like any typed payroll
+  app.post("/api/payroll/intake", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    if (!deps.intake) return c.json({ error: "no intake source is configured" }, 404);
+    const body = await c.req.json().catch(() => null) as { sourceId?: string } | null;
+    const src = deps.intake.sources.find((s) => s.id === body?.sourceId);
+    if (!src) return c.json({ error: "unknown source", sources: deps.intake.sources.map((s) => ({ id: s.id, label: s.label })) }, 404);
+    let got: { text: string; lines: number };
+    try { got = await deps.intake.port.fetchApproved(src); }
+    catch (e) { const code = (e as { code?: string }).code ?? "unavailable"; return c.json({ ok: false, error: (e as Error).message, code }, code === "no_login" || code === "login_blocked" ? 409 : 502); }
+    const parsed = parsePayroll(got.text);
+    if (!parsed.ok) return c.json({ ok: false, errors: parsed.errors, note: "the page text could not be read as payroll lines" }, 422);
+    const res = await buildPlan(deps.portFor(m), m, parsed.lines, "api");
+    if (!res.ok) return c.json({ ok: false, errors: res.errors }, 422);
+    db.plans[res.plan.id] = res.plan; saveNow();
+    return c.json({ ok: true, plan: view(res.plan, m, deps.explorer), warnings: res.warnings, intake: { source: src.label, via: deps.intake.port.kind, lines: got.lines } });
   });
 
   app.post("/api/plans/:id/approve", async (c) => {

@@ -15,6 +15,7 @@ import { PersonLimiter } from "./gateway/limits.js";
 import { closedIdentityGate, selfIdentityGate, simIdentityGate } from "./gateway/identity.js";
 import { realFacilitator, simPaymentGate, x402Gate } from "./gateway/x402.js";
 import type { GatewayDeps } from "./gateway/routes.js";
+import { simIntake } from "./intake/agentVault.js";
 
 const SIM = process.env.SIM === "1";
 const personLimiter = () => new PersonLimiter(db.gatewayUse, { maxProposalsPerDay: Number(process.env.GATEWAY_MAX_PROPOSALS ?? 3), maxUsd6PerDay: BigInt(Math.round(Number(process.env.GATEWAY_MAX_USD ?? 500) * 1e6)) });
@@ -42,7 +43,8 @@ if (SIM) {
   port.credit(port.usdt, owner, 10_000_000_000n);
   // sim time follows the wall clock so daily caps behave like the real thing
   setInterval(() => { port.clock = Math.floor(Date.now() / 1000); }, 5_000).unref();
-  deps = { mode: "sim", network: "simulation", portFor: () => port, gateway: { identity: simIdentityGate(), limiter: personLimiter(), payment: simPaymentGate, rates: (code) => port.localPerUsd(code) } };
+  deps = { mode: "sim", network: "simulation", portFor: () => port, gateway: { identity: simIdentityGate(), limiter: personLimiter(), payment: simPaymentGate, rates: (code) => port.localPerUsd(code) },
+    intake: { sources: [{ id: "tracker", label: "demo work tracker (simulated)", url: "https://tracker.example/approved", selector: "#approved" }], port: simIntake() } };
   console.log("SIMULATION mode: demo owner token is 'demo-owner-token'");
 } else {
   // ---- live ----
