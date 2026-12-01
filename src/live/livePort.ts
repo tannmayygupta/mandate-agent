@@ -2,7 +2,7 @@
 // the desk EOA converts at the venue and returns funds, with direct transactions that carry the ERC-8021 tag at the tail.
 import { concat, createPublicClient, createWalletClient, getAddress, http, parseAbi, type Address, type Hex, type PublicClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { fromDataSuffix, toDataSuffix, withAttribution } from "@celo/attribution-tags";
+import { fromDataSuffix, toDataSuffix, verifyTx, withAttribution } from "@celo/attribution-tags";
 import { NATIVE_TOKEN, type Client } from "@altananetwork/sdk";
 import { LOCALS, type CurrencyCode } from "../kit/config.js";
 import { readPolicySnapshot } from "../core/chainPolicy.js";
@@ -116,6 +116,22 @@ export class LivePort implements Port {
     } catch { return false; }
   }
 
+  /**
+   * Would the hackathon indexer CREDIT our tag on this transaction? Uses the SDK's own decoder, which also reads
+   * ERC-4337 userOps and Altana's signed intents (relayed calls carry the tag inside the intent, not at the outer tail).
+   * Measured per transaction; a null result (also returned on RPC errors) is retried once, then reported as not credited.
+   */
+  async credited(hash: Hex): Promise<boolean> {
+    if (!this.o.tag || !this.o.net.countsForHackathon) return false;
+    for (let i = 0; i < 2; i++) {
+      try {
+        const r = await verifyTx({ client: this.pub as never, hash });
+        if (r?.codes?.includes(this.o.tag)) return true;
+      } catch { /* retry */ }
+    }
+    return this.tailTagged(hash);
+  }
+
   async ownerExec(calls: Call[], label: string): Promise<TxInfo> {
     const tagged = calls.map((c) => ({ ...c, data: this.o.tag ? (concat([c.data, toDataSuffix(this.o.tag)]) as Hex) : c.data }));
     let res;
@@ -126,7 +142,7 @@ export class LivePort implements Port {
     }
     if (res.status === "FAILED") throw new PortError(`${label}: relay reported FAILED (callsId ${res.callsId}, code ${res.statusCode ?? "?"})`, "relay", false);
     if (res.status !== "CONFIRMED" || !res.transactionHash) throw new PortError(`${label}: relay still ${res.status} after waiting (callsId ${res.callsId})`, "timeout", true);
-    return { hash: res.transactionHash, via: "altana", tagged: await this.tailTagged(res.transactionHash) };
+    return { hash: res.transactionHash, via: "altana", tagged: await this.credited(res.transactionHash) };
   }
 
   async deskTransfer(token: Address, to: Address, amount: bigint, label: string): Promise<TxInfo> {

@@ -111,7 +111,7 @@ const finished = await step("execute the payroll (3 currencies; release, swap, r
 const txs: { what: string; hash?: string; via?: string }[] = [];
 for (const g of finished!.groups) { txs.push({ what: `release ${g.currency}`, hash: g.releaseTx, via: "altana" }, { what: `swap ${g.currency}`, hash: g.swapTx, via: "direct" }, { what: `return ${g.currency}`, hash: g.returnTx, via: "direct" }, { what: `pay ${g.currency}`, hash: g.payTx, via: "altana" }); }
 const measured: Record<string, unknown>[] = [];
-for (const t of txs) if (t.hash) measured.push({ ...t, tailTagged: await port.tailTagged(t.hash as Hex), tagInInnerCalldata: undefined });
+for (const t of txs) if (t.hash) measured.push({ ...t, tailTagged: await port.tailTagged(t.hash as Hex), creditedBySdk: await port.credited(t.hash as Hex) });
 // Q1: where does the suffix end up for a relayed call?
 const relayed = txs.find((t) => t.via === "altana" && t.hash);
 if (relayed?.hash) {
