@@ -24,6 +24,7 @@
         "owner": "tsx scripts/owner.ts",
         "preflight": "tsx scripts/preflight.ts",
         "verify": "tsx scripts/verify.ts",
+        "verify:identity": "tsx scripts/verify-identity.ts",
         "evidence": "tsx scripts/export-evidence.ts"
     },
     "dependencies": {

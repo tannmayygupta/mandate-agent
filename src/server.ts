@@ -1,6 +1,8 @@
 // Entry point. SIM=1 runs the whole product on an in-memory chain (clearly labelled everywhere); otherwise it is live on Celo
 // (NETWORK=celo|celo-sepolia) with the owner's funds touched only through the Altana session key.
 import { serve } from "@hono/node-server";
+import { existsSync } from "node:fs";
+import { enforceStartup } from "./core/startup.js";
 import { getAddress, type Address } from "viem";
 import { createApp, hashToken, type AppDeps } from "./app.js";
 import { ENV, agentKey } from "./kit/config.js";
@@ -44,6 +46,7 @@ if (SIM) {
   console.log("SIMULATION mode: demo owner token is 'demo-owner-token'");
 } else {
   // ---- live ----
+  enforceStartup(process.env, { fileExists: existsSync }); // every problem listed at once; mainnet needs ALLOW_MAINNET=1
   const { loadNetwork } = await import("./live/network.js");
   const { newClient, restoreSession } = await import("./live/altana.js");
   const { LivePort, mainnetDesk, testnetDesk } = await import("./live/livePort.js");
