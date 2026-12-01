@@ -22,7 +22,9 @@
                     "sepolia:e2e":  "tsx scripts/sepolia-e2e.ts",
                     "verify:router":  "tsx scripts/verify-router.ts",
                     "owner":  "tsx scripts/owner.ts",
-                    "preflight":  "tsx scripts/preflight.ts"
+                    "preflight":  "tsx scripts/preflight.ts",
+                    "verify":  "tsx scripts/verify.ts",
+                    "evidence":  "tsx scripts/export-evidence.ts"
                 },
     "dependencies":  {
                          "@altananetwork/sdk":  "1.1.0",

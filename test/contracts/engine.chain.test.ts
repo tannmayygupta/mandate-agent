@@ -222,3 +222,116 @@ describe("engine on the real PayoutRouter", () => {
     assert.match((await errs("Rina,100"))[0], /OverDailyLimit/);
   });
 });
+
+// ---- the verifier recomputes from the chain, and it can FAIL ----
+const { verifyRun, summarizeRouter } = await import("../../src/core/chainProof.js");
+const { buildRunEvidence } = await import("../../src/core/evidence.js");
+type RunEvidence = import("../../src/core/chainProof.js").RunEvidence;
+const proofClient = pub as unknown as import("../../src/core/chainProof.js").ProofClient;
+
+async function finishedRun(w: Awaited<ReturnType<typeof world>>, text = "Ada,100\nChidi,50\nBudi,80") {
+  const plan = await approved(w.port, w.mandate, text);
+  const done = await executePlan(w.port, w.mandate, plan.id);
+  assert.equal(done.state, "done");
+  const ev = buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo-sepolia", chainId: 31337, router: w.router.address, desk: DESK, tokens: w.port.tokens, tag: "celo_testtag0001", fromBlock: 0 });
+  return JSON.parse(JSON.stringify(ev)) as RunEvidence; // exactly what would be written to evidence/*.json
+}
+const failing = (v: { checks: { ok: boolean; name: string; severity: string }[] }) => v.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => c.name);
+const allTagged = async () => ["celo_testtag0001"];
+
+describe("chain proof: recompute from events, and fail on tampering", () => {
+  it("an honest run verifies: receipts, Released to the desk, every Paid event, allowlist history, sums, tag", async () => {
+    const w = await world();
+    const ev = await finishedRun(w);
+    assert.equal(ev.txs.filter((t) => t.step === "release").length, 2);
+    assert.equal(ev.payouts.length, 3);
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.deepEqual(failing(v), []);
+    assert.equal(v.ok, true);
+  });
+
+  it("a payout amount changed by one unit is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    ev.payouts[0].amount = (BigInt(ev.payouts[0].amount) + 1n).toString();
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.startsWith("payout ")), failing(v).join("; "));
+    assert.ok(failing(v).includes("sum of Paid events equals the declared sum"));
+  });
+
+  it("a payout claimed for a different payee is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    ev.payouts[0].payee = P(99);
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.includes(P(99))));
+  });
+
+  it("a payment on chain that the evidence does not declare is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    ev.payouts.pop();
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.endsWith("Paid events equal the declared payouts")));
+  });
+
+  it("a payout that is not in any pay transaction is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    ev.payouts.push({ ...ev.payouts[0], ref: "0x" + "ab".repeat(32) as Hex, tx: "0x" + "cd".repeat(32) as Hex });
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).includes("every payout belongs to a recorded pay transaction"));
+  });
+
+  it("a release hash swapped for another transaction, or an unknown hash, is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    const swap = ev.txs.find((t) => t.step === "swap")!;
+    const rel = ev.txs.find((t) => t.step === "release")!;
+    rel.hash = swap.hash;
+    let v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.endsWith("Released event to the desk")));
+    const ev2 = await finishedRun(await world());
+    ev2.txs[0].hash = ("0x" + "11".repeat(32)) as Hex;
+    v = await verifyRun(proofClient, ev2, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.endsWith("receipt")));
+  });
+
+  it("a release amount that differs from the chain is caught", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    const rel = ev.txs.find((t) => t.step === "release")!;
+    rel.amount = (BigInt(rel.amount!) + 1n).toString();
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.endsWith("Released event to the desk")));
+  });
+
+  it("allowlist history: no PayeeSet event in the scanned range means the payee cannot be shown to have been allowed", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    ev.fromBlock = Number((await pub.getBlock()).number); // after the owner's setup
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.includes("was on the owner's allowlist when paid")));
+  });
+
+  it("tag: a direct desk transaction without the tag fails; a relayed one is reported, not enforced", async () => {
+    const w = await world(); const ev = await finishedRun(w);
+    const directHash = ev.txs.find((t) => t.via === "direct")!.hash.toLowerCase();
+    const tagOf = async (h: Hex) => (h.toLowerCase() === directHash ? [] : ["celo_testtag0001"]);
+    const v = await verifyRun(proofClient, ev, { tagOf });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.includes("tag celo_testtag0001 credited")));
+    const none = await verifyRun(proofClient, ev, { tagOf: async (h) => (ev.txs.find((t) => t.hash === h)?.via === "direct" ? ["celo_testtag0001"] : []) });
+    assert.equal(none.ok, true, "relayed calls without a found tag are informational only");
+    assert.ok(none.checks.some((c) => c.severity === "info" && !c.detail.includes("tag found")));
+  });
+
+  it("router totals rebuilt from events equal the plan, with no database involved", async () => {
+    const w = await world(); const ev = await finishedRun(w, "Ada,100\nChidi,50\nBudi,80\nRina,40");
+    const s = await summarizeRouter(proofClient, w.router.address, 0);
+    assert.equal(s.payouts, 4); assert.equal(s.releases, 3); assert.equal(s.distinctPayees, 4);
+    const expected: Record<string, bigint> = {};
+    for (const p of ev.payouts) expected[getAddress(p.token)] = (expected[getAddress(p.token)] ?? 0n) + BigInt(p.amount);
+    assert.deepEqual(s.volumeByToken, Object.fromEntries(Object.entries(expected).map(([k, v]) => [k, v.toString()])));
+    const chunked = await summarizeRouter(proofClient, w.router.address, 0, 3n, (await pub.getBlock()).number);
+    assert.deepEqual(chunked, s, "chunked scanning gives the same answer");
+  });
+});

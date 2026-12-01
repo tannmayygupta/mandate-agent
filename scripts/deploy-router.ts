@@ -23,5 +23,5 @@ const same = keccak256(onchain ?? "0x") === keccak256(art.deployedBytecode);
 console.log(`PayoutRouter: ${rc.contractAddress}\n tx: ${hash}\n on-chain runtime code equals the compiled artifact: ${same}`);
 if (!same) throw new Error("on-chain code differs from the artifact");
 mkdirSync("deployments", { recursive: true });
-writeFileSync("deployments/celo.json", JSON.stringify({ router: rc.contractAddress, deployTx: hash, deployer: AGENT, chainId: 42220, solc: "0.8.28", optimizer: { enabled: true, runs: 200 }, evmVersion: "shanghai", runtimeCodeHash: keccak256(art.deployedBytecode) }, null, 2) + "\n");
+writeFileSync("deployments/celo.json", JSON.stringify({ router: rc.contractAddress, deployTx: hash, deployBlock: Number(rc.blockNumber), deployer: AGENT, chainId: 42220, solc: "0.8.28", optimizer: { enabled: true, runs: 200 }, evmVersion: "shanghai", runtimeCodeHash: keccak256(art.deployedBytecode) }, null, 2) + "\n");
 console.log("recorded in deployments/celo.json");
