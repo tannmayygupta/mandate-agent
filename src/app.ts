@@ -16,8 +16,12 @@ import { executePlan } from "./core/engine.js";
 import { validateBundle } from "./mandateBundle.js";
 import { dashboardHtml } from "./web/dashboard.js";
 import { proofHtml } from "./web/proof.js";
+import { mountGateway, type GatewayDeps } from "./gateway/routes.js";
+import type { RouterSummary } from "./core/chainProof.js";
 
 export interface AppDeps {
+  /** other agents' entry point (x402 quotes, Self-verified proposals). Absent = the routes do not exist. */
+  gateway?: GatewayDeps;
   mode: "sim" | "live";
   network: string;
   /** the Port for a mandate (sim: one in-memory port; live: owner wallet + session key + desk) */
@@ -32,6 +36,8 @@ export interface AppDeps {
   registration?: () => unknown;
   /** operator token for POST /admin/mandates (import a mandate bundle). Unset = the route does not exist. */
   adminToken?: string;
+  /** totals rebuilt from the router's events (live mode); /proof shows them next to our own records and flags any difference */
+  chainProof?: () => Promise<RouterSummary>;
 }
 
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -45,9 +51,9 @@ export function mandateForToken(token: string | undefined): Mandate | undefined 
 
 const usd = (v: string | bigint) => Number(v) / 1e6;
 /** a plan in a shape the UI can show: amounts as numbers/strings, never BigInt */
-function view(plan: Plan, m: Mandate, explorer?: string) {
+export function view(plan: Plan, m: Mandate, explorer?: string) {
   return {
-    id: plan.id, state: plan.state, createdAt: plan.createdAt, totalUsd: usd(plan.totalUsd6),
+    id: plan.id, state: plan.state, proposedBy: plan.proposedBy ? { agentId: plan.proposedBy.agentId, via: plan.proposedBy.via } : null, createdAt: plan.createdAt, totalUsd: usd(plan.totalUsd6),
     groups: plan.groups.map((g) => ({
       currency: g.currency, token: LOCALS[g.currency].symbol, state: g.state, usd: usd(g.usd6), rate: g.rate ?? null,
       releaseTx: g.releaseTx, swapTx: g.swapTx, returnTx: g.returnTx, payTx: g.payTx, taggedSwap: g.taggedSwap ?? null,
@@ -102,6 +108,8 @@ export function createApp(deps: AppDeps): Hono {
   app.get("/proof", async (c) => c.html(proofHtml(await proofData(deps), deps)));
   app.get("/", (c) => c.html(dashboardHtml({ mode: deps.mode, network: deps.network })));
   app.get("/agent.json", (c) => (deps.registration ? c.json(deps.registration() as object) : c.json({ error: "no agent identity in simulation mode" }, 404)));
+
+  if (deps.gateway) mountGateway(app, deps, deps.gateway, view as never);
 
   // ---------------- operator: import a mandate bundle (made by `npm run owner -- init`; contains no secrets) ----------------
   app.post("/admin/mandates", async (c) => {
@@ -189,6 +197,7 @@ export async function proofData(deps: AppDeps) {
   const paidItems = plans.flatMap((p) => p.items.filter((i) => i.status === "paid").map((i) => ({ plan: p.id, ...i })));
   return {
     mode: deps.mode, network: deps.network, explorer: deps.explorer ?? null, attributionTag: deps.tag ?? null,
+    chain: deps.chainProof ? await deps.chainProof().catch((e: Error) => ({ error: e.message.split("\n")[0].slice(0, 160) })) : null,
     honesty: deps.mode === "sim" ? "SIMULATION: no real money and no on-chain transactions. Hashes below are simulated." : "LIVE on Celo. Every hash links to the explorer.",
     mandates: mandates.map((m) => ({ id: m.id, label: m.label, status: m.status, ownerWallet: m.ownerWallet, grantTx: m.grantTx ?? null, revokeTx: m.revokeTx ?? null, expiresAt: m.expiresAt, customer: m.customer?.consent ? { name: m.customer.name, role: m.customer.role } : null, payees: m.payees.length })),
     totals: { plans: plans.length, plansDone: plans.filter((p) => p.state === "done").length, payouts: paidItems.length, distinctRecipients: new Set(paidItems.map((i) => i.payeeAddress.toLowerCase())).size, volumeUsd: paidItems.reduce((s, i) => s + usd(i.usd6), 0), swaps: groups.filter((g) => g.swapTx).length, swapsTagged: groups.filter((g) => g.taggedSwap).length },

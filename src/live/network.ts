@@ -9,6 +9,8 @@ import type { TokenMap } from "../core/ports.js";
 
 export interface Deployment {
   router: Address;
+  /** block of the router's deployment: where chain proofs start scanning */
+  deployBlock?: number;
   /** testnet only: the mock tokens and mock venue deployed by scripts/sepolia-e2e.ts */
   usdt?: Address;
   local?: Partial<Record<CurrencyCode, Address>>;

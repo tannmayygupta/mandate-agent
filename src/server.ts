@@ -9,8 +9,13 @@ import { executePlan, sweepDesk } from "./core/engine.js";
 import type { Port } from "./core/ports.js";
 import { SimPort } from "./core/simPort.js";
 import { deriveConfig } from "./core/setup.js";
+import { PersonLimiter } from "./gateway/limits.js";
+import { closedIdentityGate, selfIdentityGate, simIdentityGate } from "./gateway/identity.js";
+import { realFacilitator, simPaymentGate, x402Gate } from "./gateway/x402.js";
+import type { GatewayDeps } from "./gateway/routes.js";
 
 const SIM = process.env.SIM === "1";
+const personLimiter = () => new PersonLimiter(db.gatewayUse, { maxProposalsPerDay: Number(process.env.GATEWAY_MAX_PROPOSALS ?? 3), maxUsd6PerDay: BigInt(Math.round(Number(process.env.GATEWAY_MAX_USD ?? 500) * 1e6)) });
 let deps: AppDeps;
 
 if (SIM) {
@@ -35,7 +40,7 @@ if (SIM) {
   port.credit(port.usdt, owner, 10_000_000_000n);
   // sim time follows the wall clock so daily caps behave like the real thing
   setInterval(() => { port.clock = Math.floor(Date.now() / 1000); }, 5_000).unref();
-  deps = { mode: "sim", network: "simulation", portFor: () => port };
+  deps = { mode: "sim", network: "simulation", portFor: () => port, gateway: { identity: simIdentityGate(), limiter: personLimiter(), payment: simPaymentGate, rates: (code) => port.localPerUsd(code) } };
   console.log("SIMULATION mode: demo owner token is 'demo-owner-token'");
 } else {
   // ---- live ----
@@ -59,7 +64,29 @@ if (SIM) {
     return p;
   };
   const identity = await import("./kit/identity.js");
-  deps = { mode: "live", network: net.name, portFor, explorer: net.explorer, tag: net.countsForHackathon ? ENV.attribution : undefined, registration: () => identity.registrationFile(db.agentId), adminToken: process.env.ADMIN_TOKEN };
+  // Gateway (other agents' entry point): opt in with GATEWAY=1. Self checks need SELF_ENABLED=1; the paid quote route needs X402_API_KEY + X402_PAY_TO.
+  let gateway: GatewayDeps | undefined;
+  if (process.env.GATEWAY === "1") {
+    const x402Net = net.name === "celo" ? "mainnet" : "testnet";
+    const key = process.env.X402_API_KEY, payTo = process.env.X402_PAY_TO as Address | undefined;
+    const textile = net.name === "celo" ? await import("./kit/textile.js") : undefined;
+    gateway = {
+      identity: process.env.SELF_ENABLED === "1" ? selfIdentityGate({ network: x402Net }) : closedIdentityGate(),
+      limiter: personLimiter(),
+      ...(key && payTo && textile ? {
+        payment: x402Gate({ net: x402Net, payTo: getAddress(payTo), priceBase: process.env.X402_PRICE_BASE ?? "10000", path: "/x402/quote", description: "Indicative USD to local-stablecoin quote on Celo (Textile FX preview)", facilitator: realFacilitator(key, x402Net) }),
+        rates: (code, usd) => textile.localPerUsd(code, usd),
+      } : {}),
+    };
+    console.log(`gateway on: identity=${process.env.SELF_ENABLED === "1" ? "Self Agent ID" : "closed (SELF_ENABLED not set)"}, paid quote=${gateway.payment ? "on" : "off (needs X402_API_KEY, X402_PAY_TO, mainnet)"}`);
+  }
+  const { readDeployment } = await import("./live/network.js");
+  const { summarizeRouter } = await import("./core/chainProof.js");
+  const { createPublicClient, http } = await import("viem");
+  const deployBlock = readDeployment(net.name)?.deployBlock;
+  const proofClient = createPublicClient({ chain: net.chain, transport: http(net.rpcUrl) });
+  deps = { mode: "live", network: net.name, portFor, explorer: net.explorer, tag: net.countsForHackathon ? ENV.attribution : undefined, registration: () => identity.registrationFile(db.agentId), adminToken: process.env.ADMIN_TOKEN, gateway,
+    chainProof: deployBlock != null ? () => summarizeRouter(proofClient as never, net.router, deployBlock) : undefined };
 
   // crash recovery: finish anything that was in flight, then return stray funds from the desk to the owners
   void (async () => {

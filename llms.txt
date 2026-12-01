@@ -6,7 +6,7 @@ This file is a map, not evidence. `docs/CLAIMS.md` lists every claim with its st
 
 ## Run
 - `npm install --ignore-scripts && npm run contracts:build`
-- `npm run typecheck && npm test && npm run test:contracts` (45 app tests, 31 contract tests)
+- `npm run typecheck && npm test && npm run test:contracts` (64 app tests, 41 contract tests)
 - `npm run contracts:mutate` (14 injected bugs, 14 caught)
 - `SIM=1 npm start` (labelled simulation)
 
@@ -16,5 +16,6 @@ This file is a map, not evidence. `docs/CLAIMS.md` lists every claim with its st
 ## Code map
 - `contracts/PayoutRouter.sol`: on-chain policy; `contracts/mocks/`: test-only
 - `src/core/`: policy model, planner, engine, setup, simulated port
+- `src/gateway/`: x402 quote, Self identity check, per-person limits, proposal route; `src/core/chainProof.ts`: recompute runs from chain events (`npm run verify`)
 - `src/live/`: Altana and Celo adapters; `src/kit/`: ported infrastructure (Puente)
 - `src/app.ts`, `src/web/`: API and pages; `scripts/`: owner CLI, deploy, e2e, preflight; `test/`: tests

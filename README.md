@@ -44,10 +44,12 @@ Everything below runs offline unless marked. `npm install --ignore-scripts && np
 
 | Claim | Command | Result today |
 |---|---|---|
-| Contract rules hold (every refusal, boundaries, owner isolation, odd tokens, suffix-tolerance) | `npm run test:contracts` | 18 unit tests pass (31 in the whole contract suite, including the owner operations) |
+| Contract rules hold (every refusal, boundaries, owner isolation, odd tokens, suffix-tolerance) | `npm run test:contracts` | 18 unit tests pass (41 in the whole contract suite, including the owner operations and 10 chain-proof tamper tests) |
 | Off-chain pre-check equals the contract | differential fuzz inside the above: 3 seeds x 1,500 random operations (pay, batch, release, config, pause, expiry, time jumps across UTC days), exact outcomes and balances compared; the test fails if any rule is not exercised | pass |
 | The tests can actually fail | `npm run contracts:mutate` injects 14 realistic bugs (off-by-one caps, dropped payee check, dropped idempotency, wrong destination, ...) | 14/14 caught (one real gap in my tests was found and closed this way) |
-| Payout engine: parsing, validation, exact accounting, every failure branch, crash/resume, lost receipts, ordering | `npm test` | 45 tests pass |
+| Payout engine: parsing, validation, exact accounting, every failure branch, crash/resume, lost receipts, ordering | `npm test` | 64 tests pass (includes the Gateway below) |
+| `npm run verify` re-checks recorded runs (`evidence/*-run-*.json`) against the chain: receipts, Released to the desk, every Paid event, allowlist history, sums, tag. It must be able to FAIL | tamper tests in `npm run test:contracts` (amount +1, wrong payee, undeclared payment, swapped hash, no allowlist history, missing tag) | tests pass; **no real run has been verified yet** (no evidence files exist) |
+| Gateway: x402-paid quote (real middleware, real signing buyer, fake facilitator), Self-verified proposals only (verifier injected), one limit per person, proposals never move money | `npm test` (`test/gateway.test.ts`, 18 tests) | pass; **not run against the real facilitator or a real Self registration** |
 | Engine against the **real contract bytecode** (not the model) incl. owner pausing mid-flight | in `npm run test:contracts` | 7 scenarios pass |
 | Production dependencies | `npm audit --omit=dev` | 0 vulnerabilities (dev tooling, Hardhat's `zod`, has advisories that do not ship) |
 | **Altana relay, session limits, tag survival, spend caps vs router pulls, revoke (Celo Sepolia)** | `npm run sepolia:e2e` | **not run yet: waiting for testnet funds** |
@@ -62,7 +64,8 @@ Everything below runs offline unless marked. `npm install --ignore-scripts && np
 | Corridors | payment in local stablecoin to a recipient outside the team | `router.payBatch` to payees | **pending a real customer** |
 | Corridors / all | ERC-8004 identity for the agent | `scripts/register8004.ts` | pending tag + gas |
 | Altana | non-custodial wallet, session key with cap + allowlist + expiry, revocable | `src/live/altana.ts`, `src/core/setup.ts`, `scripts/sepolia-e2e.ts` | **pending G0** |
-| Self Agent ID | verifier gating a paid x402 service | not started; decision at G2 (2 Dec) | add-on |
+| Self Agent ID | a verifier gating who may propose payroll; limits per person | `src/gateway/identity.ts`, `src/gateway/routes.ts`; tested with an injected verifier | **built, not run**: needs a real passport registration (user) and a mainnet x402 payment |
+| x402 (Celo facilitator) | a paid quote endpoint any agent can call | `src/gateway/x402.ts` | **built, not run**: needs the seller key (user) and a funded payer |
 
 ## Disclosure: what is ported, what is new, how it was built
 * The hackathon rules say code is written during the hackathon (from 20 Nov). `src/kit/` (chain access, the tag wiring, a Textile RFQ client, an x402 buy client, an ERC-8004 helper, a JSON store and a simulation harness) is **ported from my earlier project Puente** ([github.com/tannmayygupta/puente-agent](https://github.com/tannmayygupta/puente-agent), written 8 to 9 Nov 2026) and adapted for new corridors. **Everything else is new in this repository**: `contracts/`, `src/core/` (policy model, planner, engine, setup), `src/live/` (Altana + Celo port), `src/app.ts` and `src/web/`, and all tests.

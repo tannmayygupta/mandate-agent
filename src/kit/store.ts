@@ -88,6 +88,8 @@ export interface Plan {
   totalUsd6: string;
   source: "csv" | "json" | "text" | "api";
   approvedAt?: number;
+  /** set when another agent proposed this plan through the Gateway (a verified human's agent); the owner still has to approve */
+  proposedBy?: { agentId: string; agentAddress: string; nullifier: string; via: "self" | "sim" };
 }
 
 export interface Decision { ts: number; kind: string; pair?: string; reason: string; rate?: number; tx?: string }
@@ -104,6 +106,8 @@ export interface DB {
   firmQuotesRequested: number;
   previewQuoteVolumeUsd: number;
   agentId?: string;
+  /** Gateway usage per person (Self nullifier), reset each UTC day */
+  gatewayUse: Record<string, { day: number; proposals: number; usd6: string }>;
 }
 
 const file = join(ENV.dataDir, "state.json");
@@ -111,7 +115,7 @@ if (!existsSync(ENV.dataDir)) mkdirSync(ENV.dataDir, { recursive: true });
 
 const empty = (): DB => ({
   mandates: {}, plans: {}, decisions: [], swaps: [], buyPayments: [],
-  quotesServed: 0, firmQuotesRequested: 0, previewQuoteVolumeUsd: 0,
+  quotesServed: 0, firmQuotesRequested: 0, previewQuoteVolumeUsd: 0, gatewayUse: {},
 });
 
 export const db: DB = existsSync(file) ? { ...empty(), ...JSON.parse(readFileSync(file, "utf8")) } : empty();

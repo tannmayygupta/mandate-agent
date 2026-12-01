@@ -1,4 +1,4 @@
-// Public /proof page: everything here is recomputable from the chain (`npm run verify` is planned and not built yet). Server-rendered; all values escaped.
+// Public /proof page: everything here is recomputable from the chain (`npm run verify`). Server-rendered; all values escaped.
 import type { AppDeps } from "../app.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -29,11 +29,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px;borde
 <div><div class="big">${d.totals.plansDone}/${d.totals.plans}</div><small>payroll runs completed</small></div></div></section>
 <section class="card"><h2>Mandates</h2><table><tr><th>Name</th><th>Status</th><th>Customer</th><th>Owner wallet</th><th>Grant</th><th>Revoke</th></tr>
 ${d.mandates.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.status)}</td><td>${m.customer ? `${esc(m.customer.name)} (${esc(m.customer.role)})` : "<small>not named</small>"}</td><td class="mono">${esc(m.ownerWallet)}</td><td>${tx(m.grantTx)}</td><td>${tx(m.revokeTx)}</td></tr>`).join("") || "<tr><td colspan=6><small>none yet</small></td></tr>"}</table></section>
+${d.chain ? ("error" in d.chain
+  ? `<section class="card"><h2>Recomputed from the chain</h2><p class="banner">The chain read failed: ${esc(d.chain.error)}. The totals above come from our own records and are not independently checked right now.</p></section>`
+  : `<section class="card"><h2>Recomputed from the chain</h2><p><small>Read from the PayoutRouter's own events (from block ${esc(d.chain.fromBlock)}), not from our database. ${d.chain.payouts === d.totals.payouts && d.chain.distinctPayees === d.totals.distinctRecipients ? "These agree with the totals above." : "<b>These differ from the totals above: trust the chain.</b>"}</small></p><div class="grid"><div><div class="big">${esc(d.chain.payouts)}</div><small>Paid events</small></div><div><div class="big">${esc(d.chain.distinctPayees)}</div><small>distinct payees</small></div><div><div class="big">${esc(d.chain.releases)}</div><small>Released events</small></div></div></section>`) : ""}
 <section class="card"><h2>Recent payouts</h2><table><tr><th>To</th><th>Token</th><th class="n">USD</th><th class="n">Local amount</th><th>Tx</th></tr>
 ${d.recentPayouts.map((p) => `<tr><td class="mono">${esc(p.to)}</td><td>${esc(p.token)}</td><td class="n">$${p.usd.toFixed(2)}</td><td class="n">${p.local == null ? "" : p.local.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td>${tx(p.tx)}</td></tr>`).join("") || "<tr><td colspan=5><small>none yet</small></td></tr>"}</table></section>
 <section class="card"><h2>Conversions</h2><table><tr><th>Pair</th><th class="n">Sold (USD)</th><th class="n">Rate</th><th>Tx</th></tr>
 ${d.swaps.map((s) => `<tr><td>${esc(s.sell.slice(0, 8))}… → ${esc(s.buy.slice(0, 8))}…</td><td class="n">$${s.sellUsd.toFixed(2)}</td><td class="n">${s.rate?.toFixed(4) ?? ""}</td><td>${tx(s.tx)}</td></tr>`).join("") || "<tr><td colspan=4><small>none yet</small></td></tr>"}</table></section>
-<section class="card"><h2>How to check this yourself</h2><p>Every row links to the explorer. <span class="mono">npm run verify:router</span> proves the deployed contract is exactly this repository's source. A command that recomputes the totals above from chain events is planned and not built yet. The agent's decisions are logged below.</p>
+<section class="card"><h2>How to check this yourself</h2><p>Every row links to the explorer. <span class="mono">npm run verify:router</span> proves the deployed contract is exactly this repository's source. <span class="mono">npm run verify</span> re-checks every recorded run in <span class="mono">evidence/</span> against the chain, and the section above rebuilds the totals from the router's events. The agent's decisions are logged below.</p>
 <table><tr><th>When</th><th>What</th><th>Why</th></tr>${d.decisions.map((x) => `<tr><td><small>${esc(new Date(x.ts).toISOString().slice(0, 19))}Z</small></td><td>${esc(x.kind)} ${esc(x.pair ?? "")}</td><td>${esc(x.reason)} ${tx(x.tx)}</td></tr>`).join("")}</table></section>
 </main></body></html>`;
 }

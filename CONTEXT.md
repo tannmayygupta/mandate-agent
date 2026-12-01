@@ -47,6 +47,21 @@ An action that was blocked, with the **layer** that blocked it: Altana protocol,
 **Tag**
 The ERC-8021 attribution suffix assigned at enrollment. Measured per transaction, never assumed (`LivePort.credited`, `LivePort.tailTagged`).
 
+**Gateway**
+The entry point for OTHER agents (`src/gateway/`): a paid x402 quote and a proposal route. It can serve, limit or refuse an agent; it can never pay, approve or reconfigure.
+_Avoid_: API (too broad), bridge.
+
+**Proposal**
+A plan created by another agent through the Gateway, in state `proposed`. Only the owner can approve it.
+_Avoid_: request, order.
+
+**Person**
+The real human behind an agent, identified by the Self nullifier. Limits are per person: all of a person's agents share one allowance.
+_Avoid_: user, wallet (a person can own several agents).
+
+**Run evidence**
+A file `evidence/<network>-run-<n>.json` of recorded hashes, addresses and amounts that `npm run verify` re-checks against the chain.
+
 **Evidence labels**
 CHAIN (a mainnet tx or read), TEST (a command and a count), SIMULATED, DESIGN, NOT DONE. See `docs/CLAIMS.md`.
 

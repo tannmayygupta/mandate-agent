@@ -17,10 +17,13 @@ Status as of 2026-12-01. "Built" means code and tests exist; "run" means it has 
 * Built: `scripts/register8004.ts`, `src/kit/identity.ts`, `GET /agent.json`. Registry on Celo mainnet `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`.
 * Not run: no identity is registered.
 
-## Self Agent ID: not built
-No verifier, no registration. Undecided.
+## Self Agent ID: built and tested offline, not run
+* Requirement: the agent is registered on Self Agent ID on mainnet; at least one x402 payment through Celo's facilitator; the service checks the human proof before it serves or limits; the demo shows a verified agent served and an unverified agent turned away; per-person limits shared across one person's agents; ERC-8004; a public X post.
+* Built: the identity check `src/gateway/identity.ts` (`selfIdentityGate`, the one place the human proof decides who is served); per-person limits keyed by the Self nullifier `src/gateway/limits.ts`; the proposal route `src/gateway/routes.ts` (`POST /gateway/proposals/:mandateId`: verified agents may only propose, the owner approves). Decision record: `docs/adr/0007-the-gateway-proposes-it-never-pays.md`. Finding about the SDK: `docs/incidents/2026-12-01-self-sdk-nullifier-zero-with-unlimited-sybil.md`.
+* Not run: no real passport registration, no real verification, no demo, no X post.
 
-## x402 / buy: not built
-`src/kit/` contains a buy and x402 client ported from Puente; no Mandate endpoint uses it yet.
+## x402 (Celo facilitator): built and tested offline, not run
+* Built: `src/gateway/x402.ts` (seller middleware with the explicit USDT price object and the hosted facilitator client), `GET /x402/quote` in `src/gateway/routes.ts`. The buy client in `src/kit/buy.ts` (ported from Puente) is not used by the product flow.
+* Not run: no settlement through `api.x402.celo.org`; needs the seller key and a funded payer. Settlement transactions are sent by the facilitator and do not carry our tag.
 
 ## Agent Vault: not entered
