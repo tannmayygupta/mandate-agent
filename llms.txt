@@ -1,0 +1,20 @@
+# Mandate
+
+> An AI agent runs a payroll in local stablecoins from a wallet the owner keeps custody of. A contract (PayoutRouter) pins who can be paid and how much; the owner can stop it with one transaction. Built for the Agents Open for Business hackathon (Celo x Loops House). Status: built and tested; no mainnet run yet.
+
+This file is a map, not evidence. `docs/CLAIMS.md` lists every claim with its status.
+
+## Run
+- `npm install --ignore-scripts && npm run contracts:build`
+- `npm run typecheck && npm test && npm run test:contracts` (45 app tests, 31 contract tests)
+- `npm run contracts:mutate` (14 injected bugs, 14 caught)
+- `SIM=1 npm start` (labelled simulation)
+
+## Read first
+- `README.md`, `docs/JUDGES.md`, `docs/CLAIMS.md`, `docs/TRACKS.md`, `SECURITY.md`, `CONTEXT.md`, `docs/adr/`, `docs/incidents/`, `docs/users.md`, `docs/AI_DISCLOSURE.md`
+
+## Code map
+- `contracts/PayoutRouter.sol`: on-chain policy; `contracts/mocks/`: test-only
+- `src/core/`: policy model, planner, engine, setup, simulated port
+- `src/live/`: Altana and Celo adapters; `src/kit/`: ported infrastructure (Puente)
+- `src/app.ts`, `src/web/`: API and pages; `scripts/`: owner CLI, deploy, e2e, preflight; `test/`: tests

@@ -27,3 +27,5 @@ data/
 artifacts/
 cache/
 types/
+
+*.stackdump

@@ -1,4 +1,4 @@
-// Public /proof page: everything here is recomputable from the chain (see scripts/verify-proof.ts). Server-rendered; all values escaped.
+// Public /proof page: everything here is recomputable from the chain (`npm run verify` is planned and not built yet). Server-rendered; all values escaped.
 import type { AppDeps } from "../app.js";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -33,7 +33,7 @@ ${d.mandates.map((m) => `<tr><td>${esc(m.label)}</td><td>${esc(m.status)}</td><t
 ${d.recentPayouts.map((p) => `<tr><td class="mono">${esc(p.to)}</td><td>${esc(p.token)}</td><td class="n">$${p.usd.toFixed(2)}</td><td class="n">${p.local == null ? "" : p.local.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td>${tx(p.tx)}</td></tr>`).join("") || "<tr><td colspan=5><small>none yet</small></td></tr>"}</table></section>
 <section class="card"><h2>Conversions</h2><table><tr><th>Pair</th><th class="n">Sold (USD)</th><th class="n">Rate</th><th>Tx</th></tr>
 ${d.swaps.map((s) => `<tr><td>${esc(s.sell.slice(0, 8))}… → ${esc(s.buy.slice(0, 8))}…</td><td class="n">$${s.sellUsd.toFixed(2)}</td><td class="n">${s.rate?.toFixed(4) ?? ""}</td><td>${tx(s.tx)}</td></tr>`).join("") || "<tr><td colspan=4><small>none yet</small></td></tr>"}</table></section>
-<section class="card"><h2>How to check this yourself</h2><p>Every row links to the explorer. <span class="mono">npm run verify</span> recomputes the totals above from chain data, and <span class="mono">npm run verify:router</span> proves the deployed contract is exactly this repository's source. The agent's decisions are logged below.</p>
+<section class="card"><h2>How to check this yourself</h2><p>Every row links to the explorer. <span class="mono">npm run verify:router</span> proves the deployed contract is exactly this repository's source. A command that recomputes the totals above from chain events is planned and not built yet. The agent's decisions are logged below.</p>
 <table><tr><th>When</th><th>What</th><th>Why</th></tr>${d.decisions.map((x) => `<tr><td><small>${esc(new Date(x.ts).toISOString().slice(0, 19))}Z</small></td><td>${esc(x.kind)} ${esc(x.pair ?? "")}</td><td>${esc(x.reason)} ${tx(x.tx)}</td></tr>`).join("")}</table></section>
 </main></body></html>`;
 }

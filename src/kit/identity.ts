@@ -1,4 +1,4 @@
-// ERC-8004 agent identity for Puente (Celo mainnet Identity Registry).
+// ERC-8004 agent identity (Celo mainnet Identity Registry); ported from the Puente kit, adapted for Mandate.
 import { getAddress, parseAbi, parseEventLogs, type Hex } from "viem";
 import { AGENT, enqueue, gasOpts, publicClient, walletClient } from "./chain.js";
 import { CAIP2, ENV } from "./config.js";

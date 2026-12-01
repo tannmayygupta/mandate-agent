@@ -36,6 +36,9 @@ Teams, DAOs and communities pay people in many countries every month. Wires are 
 
 **Worst case if the agent's keys are stolen:** the thief can release up to the owner's per-day release cap into the desk and walk away with it; they cannot pay arbitrary addresses from the owner's wallet. Owners should set the cap to what a payroll actually needs. Limits are fixed **UTC-day windows**, so across midnight UTC up to 2x a daily cap can move in a few seconds; this is documented, tested, and a deliberate simplification.
 
+## For reviewers
+[docs/JUDGES.md](docs/JUDGES.md) (5-minute path) · [docs/CLAIMS.md](docs/CLAIMS.md) (every claim with its status) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [CONTEXT.md](CONTEXT.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [docs/users.md](docs/users.md) · [docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md) · [llms.txt](llms.txt)
+
 ## Verification
 Everything below runs offline unless marked. `npm install --ignore-scripts && npm run contracts:build`.
 

@@ -1,4 +1,4 @@
-// T5: register Puente's ERC-8004 identity from wallet T. Uses an onchain data: URI (no hosting needed).
+// T5: register Mandate's ERC-8004 identity from the agent (desk) wallet. Uses an onchain data: URI (no hosting needed).
 // Later (after deploy): npx tsx scripts/register8004.ts --set-uri <agentId>   (points the identity at https://<app>/agent.json)
 import { AGENT, celoBalance, fmt } from "../src/kit/chain.js";
 import { IDENTITY_REGISTRY, register, registrationFile, setAgentURI, toDataUri } from "../src/kit/identity.js";
