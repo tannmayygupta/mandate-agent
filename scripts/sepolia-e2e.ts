@@ -29,7 +29,7 @@ import { db, saveNow, type Mandate } from "../src/kit/store.js";
 const need = (k: string) => { const v = process.env[k]; if (!v) throw new Error(`${k} missing in .env`); return (v.startsWith("0x") ? v : `0x${v}`) as Hex; };
 const TAG = process.env.TEST_TAG ?? "celo_smoketest0001"; // any valid code: this tests suffix handling only (testnet is never counted)
 const RUN_EXPIRY_TEST = process.argv.includes("--expiry-test");
-const mockErc20 = parseAbi(["function mint(address,uint256)", "function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)"]);
+const mockErc20 = parseAbi(["function mint(address,uint256)", "function balanceOf(address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function transfer(address,uint256) returns (bool)"]);
 
 const report: { startedAt: string; network: string; actors: Record<string, string>; steps: { name: string; ok: boolean; detail?: unknown }[]; findings: Record<string, unknown> } =
   { startedAt: new Date().toISOString(), network: "celo-sepolia", actors: {}, steps: [], findings: {} };
@@ -126,11 +126,24 @@ report.findings.txs = measured;
 report.findings.payees = finished!.items.map((i) => ({ payee: i.payeeId, paid: i.paidLocal, tx: i.payoutTx }));
 report.findings.deskLeftovers = await Promise.all([net.tokens.usdt, ...Object.values(net.tokens.local)].map(async (t) => ({ token: t, bal: String(await pub.readContract({ address: t as Address, abi: mockErc20, functionName: "balanceOf", args: [deskAcct.address] })) })));
 
-// ---- 4. negative tests: all of these MUST be refused ----
+// ---- 3b. CONTROL: the "obvious" payroll agent (the sponsor's idea list: contract allowlist + spend cap, nothing else) ----
+// If this session can send the capped amount to ANY address, a cap and a contract allowlist alone are not enough for payroll:
+// that is the gap PayoutRouter closes. Recorded as a finding, not a pass/fail.
 const attacker = getAddress("0x000000000000000000000000000000000000dEaD");
+{
+  const naiveKey = keccak256(toHex(`mandate-naive-control-${NOW}`));
+  const naivePerms = { calls: [{ to: net.tokens.usdt, signature: "transfer(address,uint256)" }], spend: [{ limit: 20_000_000n, period: "day" as const, token: net.tokens.usdt }, { limit: FEE_NATIVE, period: "day" as const }] };
+  const naive = await step("CONTROL: grant a naive payroll session (USDT.transfer allowlisted, $20/day cap, no router)", () => grantAgentSession(owner, { permissions: naivePerms, expiry: NOW + 3600, sessionSigner: signerFromPrivateKey(naiveKey) }).then((g) => ({ status: g.status, tx: g.transactionHash, session: g })));
+  const hijack = await owner.client.execute({ session: naive!.session, calls: [{ to: net.tokens.usdt, data: encodeFunctionData({ abi: mockErc20, functionName: "transfer", args: [attacker, 5_000_000n] }) }], chainId: net.chainId }).then(
+    (r) => ({ outcome: "EXECUTED", status: r.status, tx: r.transactionHash }), (e: Error) => ({ outcome: "REFUSED", why: e.message.split("\n")[0].slice(0, 300) }));
+  report.findings.naiveControl = { ...hijack, meaning: hijack.outcome === "EXECUTED" ? "A cap + contract allowlist did NOT stop a transfer to an arbitrary address (here: the burn address). Recipient control needs something else: PayoutRouter." : "The naive session was refused; re-read the result before claiming this gap" };
+  console.log("CONTROL:", j(report.findings.naiveControl));
+}
+
+// ---- 4. negative tests: all of these MUST be refused ----
 const exec = (calls: { to: Address; data: Hex }[]) => owner.client.execute({ session, calls, chainId: net.chainId });
 await step("session key tries router.setPayee(attacker) (config method, not in the allowlist)", () => exec([{ to: net.router, data: encodeFunctionData({ abi: routerAbi, functionName: "setPayee", args: [attacker, true] }) }]), { expectFailure: true });
-await step("session key tries token.transfer(attacker) (plain transfer, not in the allowlist)", () => exec([{ to: net.tokens.usdt, data: encodeFunctionData({ abi: mockErc20 as never, functionName: "approve", args: [attacker, 1n] } as never) }]), { expectFailure: true });
+await step("session key tries token.transfer(attacker) directly (not in THIS session's allowlist)", () => exec([{ to: net.tokens.usdt, data: encodeFunctionData({ abi: mockErc20, functionName: "transfer", args: [attacker, 1n] }) }]), { expectFailure: true });
 await step("session key tries router.pay to a payee that is NOT on the router allowlist", () => exec([{ to: net.router, data: encodeFunctionData({ abi: routerAbi, functionName: "pay", args: [net.tokens.local.NGN!, attacker, 1n, keccak256(toHex("neg-1"))] }) }]), { expectFailure: true });
 await step("session key tries router.release above the router per-release cap", () => exec([{ to: net.router, data: encodeFunctionData({ abi: routerAbi, functionName: "release", args: [net.tokens.usdt, 101_000_000n, keccak256(toHex("neg-2"))] }) }]), { expectFailure: true });
 const replayRef = finished!.groups[0].releaseRef as Hex;
