@@ -29,6 +29,7 @@
         "self:register": "tsx scripts/self-register.ts",
         "check:numbers": "tsx scripts/check-numbers.ts",
         "check:chain": "tsx scripts/check-chain.ts",
+        "check:claims": "tsx scripts/check-claims.ts",
         "altana:quote": "tsx scripts/altana-quote.ts",
         "check:evidence": "tsx scripts/check-evidence.ts",
         "evidence": "tsx scripts/export-evidence.ts"

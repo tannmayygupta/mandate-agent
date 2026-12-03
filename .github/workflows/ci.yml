@@ -19,6 +19,8 @@ jobs:
         run: npm run test:contracts
       - name: Documents quote the real test counts (stale numbers fail the build)
         run: npm run check:numbers
+      - name: Every file and npm script the docs name exists (nothing claimed that is not in the repo)
+        run: npm run check:claims
       - name: Every transaction cited in the docs exists on chain (passes when none is cited)
         run: npm run check:evidence
       - name: Production dependencies have no known vulnerabilities
