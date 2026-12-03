@@ -5,7 +5,8 @@ Status as of 2026-12-01 (night). "Built" means code and tests exist; "run" means
 ## Stablecoin Corridors (Textile FX): built, not run
 * Requirement: a tagged Textile conversion on Celo mainnet in a listed corridor, used in the flow; a local-stablecoin payment to a recipient outside the team; ERC-8004.
 * Built: the Textile RFQ client `src/kit/textile.ts` (our tag only: `includeAttribution` is never sent; proof-of-control retry); the desk's direct swap `src/live/livePort.ts` (`deskSwap`); the conversion step and the price floor in `src/core/engine.ts` (`minBuyFor`, `quoteAcceptable`); corridor configuration `src/kit/config.ts` (NGN, IDR, BRL, ARS, MXN, COP).
-* Tested: `test/textile.test.ts` (stub network), `test/engine.test.ts`, `test/contracts/engine.chain.test.ts` (mock venue on the real router).
+* Tested: `test/textile.test.ts` (stub network), `test/engine.test.ts`, `test/contracts/engine.chain.test.ts` (mock venue on the real router), and the fork rehearsal `npm run test:fork` (the real cNGN, IDRX and wBRL contracts, live Textile preview prices).
+* Textile does NOT run on Celo Sepolia (its testnets are BSC testnet and Base Sepolia), so the real conversion can only be verified on Celo mainnet.
 * Not run: any mainnet swap, any payout to an outside recipient. Not claimed: arbitrage, self-trading, acting as a maker (none exists in the product).
 
 ## Altana Smart Agentic Wallets: built, not run

@@ -17,6 +17,7 @@
         "altana:smoke": "tsx scripts/altana-smoke.ts",
         "test:contracts": "hardhat test nodejs",
         "contracts:build": "hardhat build",
+        "test:fork": "hardhat test nodejs test/fork/mandate.fork.test.ts",
         "contracts:mutate": "node scripts/mutate-router.mjs",
         "deploy:router": "tsx scripts/deploy-router.ts",
         "sepolia:e2e": "tsx scripts/sepolia-e2e.ts",
@@ -27,6 +28,8 @@
         "verify:identity": "tsx scripts/verify-identity.ts",
         "self:register": "tsx scripts/self-register.ts",
         "check:numbers": "tsx scripts/check-numbers.ts",
+        "check:chain": "tsx scripts/check-chain.ts",
+        "altana:quote": "tsx scripts/altana-quote.ts",
         "check:evidence": "tsx scripts/check-evidence.ts",
         "evidence": "tsx scripts/export-evidence.ts"
     },

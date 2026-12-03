@@ -48,11 +48,12 @@ async function balances(label: string, a: Address | null, needCelo: string, need
   try {
     const [c, u] = await Promise.all([timeout(main.getBalance({ address: a })), timeout(main.readContract({ address: STABLES.USDT.address, abi: erc20, functionName: "balanceOf", args: [a] }) as Promise<bigint>)]);
     const okC = c >= BigInt(Math.round(Number(needCelo) * 1e18)), okU = u >= BigInt(Math.round(Number(needUsdt) * 1e6));
-    add({ name: `${label} mainnet balance`, ok: okC && okU, detail: `${a}: ${formatEther(c)} CELO, ${formatUnits(u, 6)} USDT (need >= ${needCelo} CELO and >= ${needUsdt} USDT)`, action: okC && okU ? undefined : "claim the hackathon faucets (CELO 0.25/claim, USDT 0.10/claim: codes are on the hackathon FAQ) or ask the community", blocker: true });
+    const why = label === "owner" ? "the owner's Altana setup is paid in CELO: the live relay quote says about 9.7 CELO is required and 19.4 recommended (about $1.10 at today's price), far above what the faucet gives (0.25 per claim): buy about 25 CELO on an exchange (withdraw on the Celo network) or swap a few USDT into CELO; and about $3 of USDT for payouts" : "the desk needs about 0.2 CELO for gas and a little USDT: the faucet gives 0.25 CELO and 0.10 USDT per claim (codes are on the hackathon FAQ)";
+    add({ name: `${label} mainnet balance`, ok: okC && okU, detail: `${a}: ${formatEther(c)} CELO, ${formatUnits(u, 6)} USDT (need >= ${needCelo} CELO and >= ${needUsdt} USDT)`, action: okC && okU ? undefined : why, blocker: true });
   } catch (e) { add({ name: `${label} mainnet balance`, ok: false, detail: (e as Error).message }); }
 }
 await balances("desk", agent, "0.2", "0.5");
-await balances("owner", owner ?? testOwner, "0.5", "3");
+await balances("owner", owner ?? testOwner, "20", "3");
 
 // 5. router on mainnet
 if (existsSync("deployments/celo.json")) {
@@ -81,7 +82,7 @@ try {
 
 // 8. Celo Sepolia end-to-end evidence (answers the tag/relay/limits questions for free)
 if (testOwner) {
-  try { const b = await timeout(test.getBalance({ address: testOwner })); add({ name: "Sepolia test owner funded", ok: b >= 500_000_000_000_000_000n, detail: `${testOwner}: ${formatEther(b)} CELO (need >= 0.5)`, action: "https://faucet.celo.org/celo-sepolia" }); }
+  try { const b = await timeout(test.getBalance({ address: testOwner })); add({ name: "Sepolia test owner funded", ok: b >= 1_000_000_000_000_000_000n, detail: `${testOwner}: ${formatEther(b)} CELO (need >= 1: the Altana registration quotes about 0.39 on Sepolia, plus desk funding and gas)`, action: "https://faucet.celo.org/celo-sepolia: paste the address (no wallet connection needed), 1 CELO per request, 4 a day; sign in with GitHub for 3 CELO per request" }); }
   catch (e) { add({ name: "Sepolia test owner funded", ok: false, detail: (e as Error).message }); }
 }
 add({ name: "Sepolia end-to-end evidence recorded", ok: existsSync("evidence") && (require_fs_has("evidence", "sepolia-e2e")), detail: existsSync("evidence") ? "see evidence/" : "never run", action: "npm run sepolia:e2e (free)" });

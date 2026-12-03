@@ -51,7 +51,8 @@ report.actors = { owner: ownerAcct.address, desk: deskAcct.address, sessionKey: 
 
 const ownerBal = await pub.getBalance({ address: ownerAcct.address });
 console.log(`owner ${ownerAcct.address}: ${formatEther(ownerBal)} CELO`);
-if (ownerBal < parseEther("0.5")) { console.log(`\nNOT FUNDED. Claim Celo Sepolia CELO for ${ownerAcct.address} at ${CELO_SEPOLIA_FAUCET_URL} and re-run.`); process.exit(0); }
+// the real relay quoted about 0.39 test CELO for the Altana registration alone (npm run altana:quote -- --network celo-sepolia); the desk also needs 0.3 and gas
+if (ownerBal < parseEther("1")) { console.log(`\nNOT FUNDED (need at least 1 test CELO). Claim Celo Sepolia CELO for ${ownerAcct.address} at ${CELO_SEPOLIA_FAUCET_URL} (paste the address; 1 CELO per request, or 3 with a GitHub sign-in) and re-run.`); process.exit(0); }
 
 // ---- 1. deployments (once) ----
 if (!existsSync("deployments/celo-sepolia.json")) {

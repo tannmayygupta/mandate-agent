@@ -36,6 +36,8 @@ Labels: **TEST** = a command and a count that runs offline. **NOT RUN** = built 
 | Textile client: no `includeAttribution`, proof of control, error classes | TEST with a stub network, NOT RUN on mainnet | `test/textile.test.ts` |
 | Agent Vault: optional intake (sign in through tokens) and a guarded x402 payer | TEST with fakes, NOT RUN with the real package | `test/agentvault.test.ts` |
 | Startup guards: every problem at once, mainnet needs `ALLOW_MAINNET=1`, no secret printed | TEST | `test/startup.test.ts` |
+| **Mainnet rehearsal with no funds:** the whole flow on a local fork of Celo mainnet against the real USDT, cNGN, IDRX and wBRL contracts (the swap is a stand-in) | TEST (5 fork tests; nothing sent to mainnet) | `npm run test:fork` |
+| **Real-chain read checks:** every hard-coded address, decimal and the USDT x402 domain match mainnet; the real Altana relay accepts our session grant and revoke, and quotes the one-time setup at about 20 CELO (about $1.10) | CHAIN reads, nothing sent | `npm run check:chain`, `npm run altana:quote` |
 
 ## Live on Celo mainnet
 **None of this exists yet.** Each row names the command that will produce it.
