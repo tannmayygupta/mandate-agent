@@ -6,17 +6,17 @@ This file is a map, not evidence. `docs/CLAIMS.md` lists every claim with its st
 
 ## Run
 - `npm install --ignore-scripts && npm run contracts:build`
-- `npm run typecheck && npm test && npm run test:contracts` (118 app tests, 51 contract tests)
-- `npm run contracts:mutate` (14 injected bugs, 14 caught)
+- `npm run typecheck && npm test && npm run test:contracts` (141 app tests, 67 contract tests)
+- `npm run contracts:mutate` (16 injected bugs, 16 caught)
 - `npm run check:numbers` (quoted counts equal real counts); `npm run verify` (recorded runs against the chain; none yet)
 - `SIM=1 npm start` (labelled simulation: `/`, `/refusals`, `/mandate`, `/proof`, `/app`)
 
 ## Read first
-- `README.md`, `docs/JUDGES.md`, `docs/CLAIMS.md`, `docs/TRACKS.md`, `SECURITY.md`, `CONTEXT.md`, `docs/adr/`, `docs/incidents/`, `docs/users.md`, `docs/AI_DISCLOSURE.md`
+- `README.md`, `IMPLEMENTATION_STATUS.md` (per-component status), `docs/PRODUCT.md`, `docs/JUDGES.md`, `docs/CLAIMS.md`, `docs/TRACKS.md`, `SECURITY.md`, `CONTEXT.md`, `docs/adr/`, `docs/incidents/`, `docs/users.md`, `docs/AI_DISCLOSURE.md`
 
 ## Code map
 - `contracts/PayoutRouter.sol`: on-chain policy; `contracts/mocks/`: test-only (venue, tokens, EIP-3009 token, identity registry)
-- `src/core/`: policy model, planner, engine, setup, chain proof, refusals, mandate card, ERC-8004, startup guards, simulated port
+- `src/core/`: policy model, planner, engine, recovery, setup, chain proof, refusals, mandate card, ERC-8004, startup guards, simulated port
 - `src/gateway/`: x402 quote, Self identity check, per-person limits, proposal route; `src/intake/`: optional Agent Vault intake and guarded payer
 - `src/live/`: Altana and Celo adapters; `src/kit/`: ported infrastructure (Puente)
 - `src/app.ts`, `src/web/`: API and pages; `scripts/`: owner CLI, deploy, e2e, verify, evidence, preflight, checks; `test/`: tests

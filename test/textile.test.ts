@@ -92,6 +92,33 @@ describe("firm quote", () => {
     assert.equal(getAddress(signer), agent, "the proof is signed by the taker wallet");
   });
 
+  test("a firm quote is validated before anything is approved or signed: only the pinned reactor, no native value, never more than offered", async () => {
+    const attacker = getAddress("0x00000000000000000000000000000000000bad01");
+    const good = async () => { stubFetch(() => quoted); return textile.requestFirm(USDT, NGN, parseUnits("5", 6)); };
+    textile.validateFirm(await good(), parseUnits("5", 6)); // the honest quote passes
+    const refuses = async (mut: (q: any) => void, reason: string) => {
+      const q: any = await good(); mut(q);
+      assert.throws(() => textile.validateFirm(q, parseUnits("5", 6)), (e: any) => { assert.equal(e.reason, reason); assert.equal(e.retryable, false, "a refusal here must not be retried blindly"); return true; });
+    };
+    await refuses((q) => { q.reactor = attacker; }, "reactor_not_pinned");
+    await refuses((q) => { q.swap.to = attacker; }, "swap_target_not_pinned");
+    await refuses((q) => { q.swap.to = USDT; }, "swap_target_not_pinned"); // a call straight at the token (a transfer) is not a swap
+    await refuses((q) => { q.swap.value = 1n; }, "unexpected_value");
+    await refuses((q) => { q.takerPays = parseUnits("5", 6) + 1n; }, "takes_more_than_offered");
+    await refuses((q) => { q.buyAmount = 0n; }, "empty_quote");
+  });
+
+  test("an operator can add a verified reactor with TEXTILE_ALLOWED_TARGETS; nothing else changes", async () => {
+    const moved = getAddress("0x00000000000000000000000000000000000cafe1");
+    stubFetch(() => quoted);
+    const q: any = await textile.requestFirm(USDT, NGN, parseUnits("5", 6));
+    q.reactor = moved; q.swap.to = moved;
+    assert.throws(() => textile.validateFirm(q, parseUnits("5", 6)), /not pinned/);
+    process.env.TEXTILE_ALLOWED_TARGETS = moved;
+    try { textile.validateFirm(q, parseUnits("5", 6)); } finally { delete process.env.TEXTILE_ALLOWED_TARGETS; }
+    assert.throws(() => textile.validateFirm(q, parseUnits("5", 6)), /not pinned/, "the override is gone again");
+  });
+
   test("venue failures are classified: 429 and 5xx retryable; a 'no valid quote' is retryable, other no-quote reasons are not", async () => {
     stubFetch(() => ({ status: 429, json: { error: { message: "slot limited" } } }));
     await assert.rejects(textile.requestFirm(USDT, NGN, 5_000_000n), (e: any) => e.reason === "rate_limited" && e.retryable);

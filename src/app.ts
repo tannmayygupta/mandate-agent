@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getAddress, type Address } from "viem";
 import { LOCALS, PARAMS } from "./kit/config.js";
-import { db, saveNow, type Mandate, type Plan } from "./kit/store.js";
+import { db, decide, saveNow, type Mandate, type Plan } from "./kit/store.js";
 import type { Port } from "./core/ports.js";
 import { buildPlan, parsePayroll } from "./core/planner.js";
 import { executePlan } from "./core/engine.js";
@@ -203,6 +203,19 @@ export function createApp(deps: AppDeps): Hono {
     plan.state = "approved"; plan.approvedAt = Date.now(); saveNow();
     run(() => executePlan(deps.portFor(m), m, plan.id));
     return c.json({ ok: true, plan: view(plan, m, deps.explorer) }, 202);
+  });
+
+  // the owner declines a waiting proposal (typed, imported or from another agent). Nothing has moved, so it is simply removed: this is
+  // also how a flooded inbox is cleared. Anything already approved or running cannot be rejected, only stopped on chain by the owner.
+  app.post("/api/plans/:id/reject", async (c) => {
+    const m = await owner(c); if (!m) return c.json({ error: "unauthorized" }, 401);
+    const plan = db.plans[c.req.param("id")];
+    if (!plan || plan.mandateId !== m.id) return c.json({ error: "not found" }, 404);
+    if (plan.state !== "proposed") return c.json({ error: `plan is ${plan.state}; only a proposal that has not been approved can be rejected` }, 409);
+    delete db.plans[plan.id];
+    decide({ kind: "rejected", reason: `the owner rejected proposal ${plan.id}${plan.proposedBy ? ` from agent ${plan.proposedBy.agentId}` : ""}` });
+    saveNow();
+    return c.json({ ok: true, rejected: plan.id });
   });
 
   app.post("/api/plans/:id/retry", async (c) => {

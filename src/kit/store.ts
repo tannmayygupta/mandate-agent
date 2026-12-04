@@ -68,6 +68,8 @@ export interface GroupRun {
   boughtLocal?: string;
   rate?: number;
   returnTx?: string;
+  /** the USDT the venue did not take (a partial fill) going back to the owner; recorded so a retry never returns the local token twice */
+  changeTx?: string;
   refundTx?: string;
   payTx?: string;
   taggedSwap?: boolean;

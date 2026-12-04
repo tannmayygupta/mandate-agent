@@ -164,6 +164,22 @@ describe("read before acting, and the planner still applies", () => {
     assert.equal(r.status, 429); assert.equal((await json(r)).refused.layer, "gateway:inbox");
   });
 
+  test("the owner can reject a waiting proposal and that frees the inbox; an agent cannot; an approved plan cannot be rejected", async () => {
+    const w = world("gw_reject", { maxOpen: 1, maxProposalsPerDay: 9 });
+    const first = await json(await propose(w, agent("a", "ivy"), "Ada,10"));
+    assert.equal((await propose(w, agent("a2", "jon"), "Ada,10")).status, 429, "the inbox is full");
+    assert.equal((await w.app.request(`/api/plans/${first.plan.id}/reject`, { method: "POST", headers: agent("a", "ivy") })).status, 401, "an agent cannot reject (or approve) anything");
+    const ok = await w.app.request(`/api/plans/${first.plan.id}/reject`, { method: "POST", headers: { authorization: "Bearer tok-gw_reject" } });
+    assert.equal(ok.status, 200);
+    assert.equal(db.plans[first.plan.id], undefined, "the proposal is gone");
+    assert.equal((await propose(w, agent("a2", "jon"), "Ada,10")).status, 201, "the freed slot is usable");
+    const live = Object.values(db.plans).find((p) => p.mandateId === w.mandate.id)!;
+    await w.app.request(`/api/plans/${live.id}/approve`, { method: "POST", headers: { authorization: "Bearer tok-gw_reject" } });
+    await w.settle();
+    assert.equal((await w.app.request(`/api/plans/${live.id}/reject`, { method: "POST", headers: { authorization: "Bearer tok-gw_reject" } })).status, 409, "an approved or finished plan is not rejectable");
+    assert.equal((await w.app.request("/api/plans/nope/reject", { method: "POST", headers: { authorization: "Bearer tok-gw_reject" } })).status, 404);
+  });
+
   test("bad input and unknown mandates", async () => {
     const w = world("gw_in");
     assert.equal((await w.app.request(`/gateway/proposals/${w.mandate.id}`, { method: "POST", headers: agent("a", "kim"), body: "not json" })).status, 400);

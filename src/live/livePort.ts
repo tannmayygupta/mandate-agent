@@ -152,14 +152,34 @@ export class LivePort implements Port {
     } catch (e) { throw new PortError(`${label}: ${(e as Error).message}`, "rpc", true); }
   }
 
+  /**
+   * Convert at the venue and report what the CHAIN delivered, not what the quote promised: the desk's balance of both tokens is read
+   * before and after, and the difference is what the engine accounts with. A lagging RPC is waited out; if the balance never moves
+   * the swap is reported as unconfirmed (never guessed from the quote).
+   */
   async deskSwap(sell: Address, buy: Address, amount: bigint, opts: { minBuy: bigint }): Promise<SwapOut> {
+    let r: Awaited<ReturnType<DeskWallet["swap"]>>;
+    let sellBefore: bigint, buyBefore: bigint;
     try {
-      const r = await this.o.desk.swap(sell, buy, amount, opts.minBuy);
-      return { hash: r.hash, via: "direct", tagged: await this.tailTagged(r.hash), rfqId: r.rfqId, sold: r.sold, bought: r.bought, fee: r.fee };
+      [sellBefore, buyBefore] = await Promise.all([this.balanceOf(sell, this.desk), this.balanceOf(buy, this.desk)]);
+      r = await this.o.desk.swap(sell, buy, amount, opts.minBuy);
     } catch (e) {
       if (e instanceof PortError) throw e;
       throw new PortError((e as Error).message, "venue", true);
     }
+    const poll = Number(process.env.SETTLE_POLL_MS ?? 1000);
+    let sold = 0n, bought = 0n;
+    for (let i = 0; i < 20; i++) {
+      const [sellAfter, buyAfter] = await Promise.all([this.balanceOf(sell, this.desk), this.balanceOf(buy, this.desk)]);
+      // a swap can sell at most what it was given: any larger fall in the desk's USDT is gas paid in USDT, not part of the sale
+      sold = sellBefore > sellAfter ? (sellBefore - sellAfter > amount ? amount : sellBefore - sellAfter) : 0n;
+      bought = buyAfter > buyBefore ? buyAfter - buyBefore : 0n;
+      if (sold > 0n && bought > 0n) break;
+      await new Promise((res) => setTimeout(res, poll));
+    }
+    // the swap transaction is mined (the desk waits for its receipt) but the desk's balances did not move: do not account from the quote
+    if (sold === 0n || bought === 0n) throw new PortError(`swap ${r.hash} is mined but the desk balances did not change (sold ${sold}, bought ${bought}): check the transaction before retrying`, "unconfirmed", false);
+    return { hash: r.hash, via: "direct", tagged: await this.tailTagged(r.hash), rfqId: r.rfqId, sold, bought, fee: r.fee };
   }
 }
 

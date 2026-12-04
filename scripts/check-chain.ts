@@ -5,12 +5,15 @@ import { createPublicClient, encodeAbiParameters, getAddress, http, keccak256, p
 import { celo, celoSepolia } from "viem/chains";
 import { CELO } from "@altananetwork/sdk";
 import { CELO_TOKEN, LOCALS, STABLES, TEXTILE_REACTOR } from "../src/kit/config.js";
-import { REGISTRIES } from "../src/core/identity8004.js";
+import { REGISTRIES, identityAbi } from "../src/core/identity8004.js";
 import { X402_ASSETS } from "../src/gateway/x402.js";
 
 const net = process.argv.includes("--network") ? process.argv[process.argv.indexOf("--network") + 1] : "celo";
-if (net !== "celo") { console.log("Textile and the hackathon constants exist on Celo mainnet only: nothing to check on a testnet (the Sepolia run uses mock tokens)."); process.exit(0); }
-const client = createPublicClient({ chain: net === "celo" ? celo : celoSepolia, transport: http(process.env.CELO_RPC_URL ?? "https://forno.celo.org") });
+if (net !== "celo" && net !== "celo-sepolia") { console.log(`unknown network "${net}": use celo or celo-sepolia`); process.exit(1); }
+const client = createPublicClient({
+  chain: net === "celo" ? celo : celoSepolia,
+  transport: http(net === "celo" ? process.env.CELO_RPC_URL ?? "https://forno.celo.org" : process.env.SEPOLIA_RPC_URL ?? "https://forno.celo-sepolia.celo-testnet.org"),
+});
 const erc20 = parseAbi(["function symbol() view returns (string)", "function name() view returns (string)", "function decimals() view returns (uint8)", "function version() view returns (string)", "function totalSupply() view returns (uint256)"]);
 
 let bad = 0;
@@ -18,7 +21,37 @@ const row = (ok: boolean, what: string, detail: string) => { console.log(`${ok ?
 const hasCode = async (a: Address) => { const c = await client.getCode({ address: a }); return !!c && c !== "0x" ? Math.floor((c.length - 2) / 2) : 0; };
 const read = async <T>(a: Address, fn: "symbol" | "name" | "decimals" | "version" | "totalSupply") => { try { return (await client.readContract({ address: a, abi: erc20, functionName: fn })) as T; } catch { return undefined as T | undefined; } };
 
-console.log(`chain id ${await client.getChainId()} at block ${await client.getBlockNumber()}\n`);
+const chainId = await client.getChainId();
+console.log(`chain id ${chainId} at block ${await client.getBlockNumber()}\n`);
+row(chainId === (net === "celo" ? 42220 : 11142220), "the RPC serves the network we asked for", `chain id ${chainId}`);
+
+// The ERC-8004 registries: real code, the ERC-721 interface, and (the strong test) the real registry accepts OUR register() call.
+// `register` is simulated with eth_call from an empty address: nothing is sent, nothing is minted, no funds are needed.
+async function registryProbe(label: string, reg: { identity: Address; reputation: Address; caip2: string }) {
+  const n = await hasCode(reg.identity);
+  row(n > 0, `${label} ERC-8004 Identity Registry ${reg.identity}`, n ? `code ${n} bytes` : "NO CODE");
+  row((await hasCode(reg.reputation)) > 0, `${label} ERC-8004 Reputation Registry ${reg.reputation}`, "code present");
+  const erc165 = parseAbi(["function supportsInterface(bytes4) view returns (bool)"]);
+  const is721 = await client.readContract({ address: reg.identity, abi: erc165, functionName: "supportsInterface", args: ["0x80ac58cd"] }).catch(() => undefined);
+  row(is721 === true, `${label} identity registry is an ERC-721`, is721 === undefined ? "supportsInterface not answered" : String(is721));
+  try {
+    const sim = await client.simulateContract({ address: reg.identity, abi: identityAbi, functionName: "register", args: ["https://example.invalid/agent.json"], account: "0x1111111111111111111111111111111111111111" });
+    row(typeof sim.result === "bigint", `${label} registry accepts register(agentURI) (simulated, nothing sent)`, `would return agentId ${String(sim.result)}`);
+  } catch (e) { row(false, `${label} registry accepts register(agentURI) (simulated)`, (e as Error).message.split("\n")[0].slice(0, 200)); }
+  const missing = await client.readContract({ address: reg.identity, abi: identityAbi, functionName: "ownerOf", args: [2n ** 200n] }).then(() => "answered", () => "reverts for a nonexistent id");
+  row(missing === "reverts for a nonexistent id", `${label} ownerOf(nonexistent id)`, missing);
+}
+
+if (net === "celo-sepolia") {
+  await registryProbe("Celo Sepolia", REGISTRIES["celo-sepolia"]);
+  const t = X402_ASSETS.testnet;
+  row((await hasCode(t.asset)) > 0, `x402 testnet asset ${t.asset}`, `code present (${t.name} v${t.version})`);
+  console.log("\nTextile, the stablecoins and Altana's production contracts exist on Celo mainnet only; the Sepolia run uses mock tokens and a mock venue.");
+  console.log(bad ? `\n${bad} problem(s)` : "\nthe Sepolia registries and x402 asset are real");
+  process.exit(bad ? 1 : 0);
+}
+
+await registryProbe("Celo mainnet", REGISTRIES.celo);
 
 // tokens we pay in and convert from
 for (const s of Object.values(STABLES)) {

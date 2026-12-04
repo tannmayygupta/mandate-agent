@@ -8,6 +8,7 @@ import { createApp, hashToken, type AppDeps } from "./app.js";
 import { ENV, agentKey } from "./kit/config.js";
 import { db, saveNow, type Mandate } from "./kit/store.js";
 import { executePlan, sweepDesk } from "./core/engine.js";
+import { sweepDecision } from "./core/recovery.js";
 import type { Port } from "./core/ports.js";
 import { SimPort } from "./core/simPort.js";
 import { deriveConfig } from "./core/setup.js";
@@ -91,7 +92,7 @@ if (SIM) {
   const deployBlock = readDeployment(net.name)?.deployBlock;
   const proofClient = createPublicClient({ chain: net.chain, transport: http(net.rpcUrl) });
   deps = { mode: "live", network: net.name, portFor, explorer: net.explorer, tag: net.countsForHackathon ? ENV.attribution : undefined, registration: () => identity.registrationFile(db.agentId), adminToken: process.env.ADMIN_TOKEN, gateway,
-    chainProof: deployBlock != null ? () => summarizeRouter(proofClient as never, net.router, deployBlock) : undefined };
+    chainProof: deployBlock != null ? () => summarizeRouter(proofClient as never, net.router, deployBlock, undefined, undefined, Object.values(db.mandates).map((m) => getAddress(m.ownerWallet))) : undefined };
 
   // crash recovery: finish anything that was in flight, then return stray funds from the desk to the owners
   void (async () => {
@@ -101,9 +102,12 @@ if (SIM) {
         console.log(`[recovery] resuming ${p.id} (${p.state})`);
         await executePlan(portFor(m), m, p.id).catch((e) => console.error("[recovery]", e));
       }
-      const open = Object.values(db.plans).some((x) => x.mandateId === m.id && x.state === "attention");
-      if (!open) { const swept = await sweepDesk(portFor(m), [net.tokens.usdt, ...Object.values(net.tokens.local).filter((a): a is Address => !!a)], { [getAddress(net.tokens.usdt)]: 0n }).catch(() => []); if (swept.length) console.log("[recovery] returned stray desk funds:", swept); }
     }
+    // the desk is shared: stray funds are returned only when nothing anywhere is in flight and exactly one owner could be the recipient
+    const d = sweepDecision(Object.values(db.mandates), Object.values(db.plans));
+    if (!d.sweep) { console.log(`[recovery] desk sweep skipped: ${d.reason}`); return; }
+    const swept = await sweepDesk(portFor(d.mandate), [net.tokens.usdt, ...Object.values(net.tokens.local).filter((a): a is Address => !!a)], { [getAddress(net.tokens.usdt)]: 0n }).catch(() => []);
+    if (swept.length) console.log("[recovery] returned stray desk funds:", swept);
   })();
 }
 

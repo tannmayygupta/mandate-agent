@@ -9,9 +9,9 @@ Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 
 | | |
 |---|---|
 | **Status** | Built and tested offline; **nothing has run on Celo mainnet yet** (see [what is proven](#what-is-proven-today) and [what is not](#live-on-celo-mainnet)). |
-| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
-| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (118 app tests, 51 contract tests) · `SIM=1 npm start` (labelled simulation) |
-| **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify` (recorded runs re-checked against the chain) · `npm run contracts:mutate` (14 injected bugs, all caught) |
+| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
+| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (141 app tests, 67 contract tests) · `SIM=1 npm start` (labelled simulation) |
+| **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify` (recorded runs re-checked against the chain) · `npm run contracts:mutate` (16 injected bugs, all caught) · per-component status in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
 
 ## In 30 seconds
 - The owner's money stays in the owner's Altana wallet. The agent holds a session key that can only call three router methods.
@@ -25,15 +25,15 @@ Labels: **TEST** = a command and a count that runs offline. **NOT RUN** = built 
 
 | Area | Status | Check |
 |---|---|---|
-| Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (51 contract tests) |
-| Policy model equals the contract; tests can fail | TEST | differential fuzz (3 seeds x 1,500 operations); `npm run contracts:mutate`: 14 of 14 mutants caught |
-| Payout engine: crash/resume, lost receipts, refunds, exact accounting | TEST | `npm test` (118 app tests) |
-| Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, sums, tag; fails on tampering | TEST | 10 tamper tests; `npm run verify` (no recorded run exists yet) |
+| Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (67 contract tests, including a hostile re-entrant token) |
+| Policy model equals the contract; tests can fail | TEST | differential fuzz (3 seeds x 1,500 operations); `npm run contracts:mutate`: 16 of 16 mutants caught |
+| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (141 app tests) |
+| Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, the ERC-20 transfers of every swap and return, release = sold + change, bought = returned = paid + dust, pinned router/desk/tokens, chain id, tag; fails on forgery | TEST | 30 verifier tests; `npm run verify` (no recorded run exists yet) |
 | x402: real buyer, real facilitator code, USDT-shaped token, exact mainnet parameters, settled on a local chain; replays refused | TEST, NOT RUN on `api.x402.celo.org` | `test/contracts/x402.chain.test.ts` |
 | Self Agent ID on the wire: the SDK's own signer; raw body, path, replay, freshness; one limit per person | TEST, NOT RUN against a real registration | `test/self.test.ts`, `test/gateway.test.ts` |
 | ERC-8004: register, id read from the event, honest file, re-check from chain | TEST on a local registry, NOT RUN on Celo | `test/contracts/identity.test.ts`, `npm run verify:identity` |
 | Altana adapter: least-authority permissions, caps, grant, revoke, no key material persisted | TEST with a stub client, NOT RUN on the relay | `test/altana.test.ts` |
-| Textile client: no `includeAttribution`, proof of control, error classes | TEST with a stub network, NOT RUN on mainnet | `test/textile.test.ts` |
+| Textile client: no `includeAttribution`, proof of control, error classes, a venue response naming any contract but the pinned reactor (or more than offered) refused | TEST with a stub network, NOT RUN on mainnet; the real keyless preview parses (`npm run textile:wire`), a firm quote needs a funded wallet | `test/textile.test.ts` |
 | Agent Vault: optional intake (sign in through tokens) and a guarded x402 payer | TEST with fakes, NOT RUN with the real package | `test/agentvault.test.ts` |
 | Startup guards: every problem at once, mainnet needs `ALLOW_MAINNET=1`, no secret printed | TEST | `test/startup.test.ts` |
 | **Mainnet rehearsal with no funds:** the whole flow on a local fork of Celo mainnet against the real USDT, cNGN, IDRX and wBRL contracts (the swap is a stand-in) | TEST (5 fork tests; nothing sent to mainnet) | `npm run test:fork` |

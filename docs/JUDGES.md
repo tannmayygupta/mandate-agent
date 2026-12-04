@@ -6,8 +6,8 @@
 |---|---|---|
 | 0:00 | Read the top of `README.md` and `docs/CLAIMS.md` | What is proven, what is not run, what is not done |
 | 1:00 | `npm install --ignore-scripts && npm run contracts:build` | The contracts compile (Solidity 0.8.28, Hardhat 3) |
-| 2:00 | `npm run typecheck && npm test && npm run test:contracts` | 118 app tests and 51 contract tests pass (a differential fuzz against the TypeScript model, the chain verifier's tamper tests, x402 settled on a local chain, the Gateway) |
-| 3:00 | `npm run contracts:mutate` | 14 injected bugs, 14 caught: the tests can fail |
+| 2:00 | `npm run typecheck && npm test && npm run test:contracts` | 141 app tests and 67 contract tests pass (a differential fuzz against the TypeScript model, a hostile re-entrant token, the chain verifier's forgery tests, recovery from unknown outcomes, x402 settled on a local chain, the Gateway) |
+| 3:00 | `npm run contracts:mutate` | 16 injected bugs, 16 caught: the tests can fail |
 | 4:00 | `SIM=1 npm start`, open `/`, `/refusals`, `/mandate`, `/proof`, `/app` | The full product in simulation, every page labelled; the five refusals each name the layer that refused. Owner demo token: `demo-owner-token` |
 | 5:00 | `npm run check:numbers` and read "Limits" in `docs/CLAIMS.md` | Every quoted count equals the real one; what a stolen key can and cannot do |
 

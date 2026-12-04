@@ -149,6 +149,21 @@ export async function requestFirm(sell: Address, buy: Address, sellAmount: bigin
   throw new TextileError("could not obtain firm quote (proof loop)");
 }
 
+/**
+ * A firm quote is a transaction an HTTP response asks the desk to sign, and a spender it asks the desk to approve. Neither is taken on
+ * trust: both must be the pinned reactor (or an address the operator has verified and added to TEXTILE_ALLOWED_TARGETS), the swap must
+ * not carry native value, and it must not take more than was offered. Anything else is refused and the engine refunds the release.
+ */
+export function validateFirm(q: FirmQuote, sellAmount: bigint): void {
+  const allowed = new Set<Address>([TEXTILE_REACTOR, ...(process.env.TEXTILE_ALLOWED_TARGETS ?? "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => getAddress(s))]);
+  const hint = "If Textile moved its reactor, verify the new address on their docs and on chain, then add it to TEXTILE_ALLOWED_TARGETS.";
+  if (!allowed.has(q.reactor)) throw new TextileError(`the venue named a reactor we have not pinned (${q.reactor}); refusing to approve it. ${hint}`, 0, "reactor_not_pinned");
+  if (!allowed.has(q.swap.to)) throw new TextileError(`the venue's swap transaction targets ${q.swap.to}, which is not a pinned reactor; refusing to sign it. ${hint}`, 0, "swap_target_not_pinned");
+  if (q.swap.value !== 0n) throw new TextileError(`the venue's swap transaction carries native value ${q.swap.value}; a stablecoin swap carries none`, 0, "unexpected_value");
+  if (q.takerPays > sellAmount) throw new TextileError(`the venue would take ${q.takerPays}, more than the ${sellAmount} offered`, 0, "takes_more_than_offered");
+  if (q.buyAmount <= 0n) throw new TextileError("the venue's quote delivers nothing", 0, "empty_quote");
+}
+
 async function submit(rfqId: string, claim: string, txHash: string) {
   for (let i = 0; i < 3; i++) {
     try {
@@ -184,6 +199,7 @@ export async function swap(sell: Address, buy: Address, sellAmount: bigint, opts
   if (held < sellAmount) throw new TextileError(`insufficient ${sell} balance: have ${held}, need ${sellAmount}`, 0, "insufficient_funds");
   await ensureAllowance(sell, sellAmount);
   const q = await requestFirm(sell, buy, sellAmount);
+  validateFirm(q, sellAmount); // before anything is approved or signed
   if (q.reactor !== TEXTILE_REACTOR) await ensureAllowance(sell, q.takerPays, q.reactor);
   if (opts.minBuy !== undefined && q.buyAmount < opts.minBuy) {
     throw new TextileError(`quote below limit: ${q.buyAmount} < ${opts.minBuy}`, 0, "below_limit");

@@ -229,11 +229,13 @@ const { buildRunEvidence } = await import("../../src/core/evidence.js");
 type RunEvidence = import("../../src/core/chainProof.js").RunEvidence;
 const proofClient = pub as unknown as import("../../src/core/chainProof.js").ProofClient;
 
+const chainNow = async () => new Date(Number((await pub.getBlock()).timestamp) * 1000 + 1000).toISOString();
 async function finishedRun(w: Awaited<ReturnType<typeof world>>, text = "Ada,100\nChidi,50\nBudi,80") {
   const plan = await approved(w.port, w.mandate, text);
   const done = await executePlan(w.port, w.mandate, plan.id);
   assert.equal(done.state, "done");
-  const ev = buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo-sepolia", chainId: 31337, router: w.router.address, desk: DESK, tokens: w.port.tokens, tag: "celo_testtag0001", fromBlock: 0 });
+  // the in-process chain's clock is moved by the time-travel in other tests, so "now" is the chain's own latest block time
+  const ev = buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo-sepolia", chainId: 31337, router: w.router.address, desk: DESK, tokens: w.port.tokens, tag: "celo_testtag0001", fromBlock: 0, date: await chainNow() });
   return JSON.parse(JSON.stringify(ev)) as RunEvidence; // exactly what would be written to evidence/*.json
 }
 const failing = (v: { checks: { ok: boolean; name: string; severity: string }[] }) => v.checks.filter((c) => !c.ok && c.severity === "fail").map((c) => c.name);
@@ -333,5 +335,169 @@ describe("chain proof: recompute from events, and fail on tampering", () => {
     assert.deepEqual(s.volumeByToken, Object.fromEntries(Object.entries(expected).map(([k, v]) => [k, v.toString()])));
     const chunked = await summarizeRouter(proofClient, w.router.address, 0, 3n, (await pub.getBlock()).number);
     assert.deepEqual(chunked, s, "chunked scanning gives the same answer");
+  });
+});
+
+// ---- the conversion and the chain of custody: release -> swap -> return -> pay, with the same money in every hop ----
+const { crossRunChecks } = await import("../../src/core/chainProof.js");
+type Move = import("../../src/core/chainProof.js").Move;
+
+async function runWith(w: Awaited<ReturnType<typeof world>>, text: string, prep?: (p: typeof w.port) => void) {
+  const plan = await approved(w.port, w.mandate, text);
+  prep?.(w.port);
+  const done = await executePlan(w.port, w.mandate, plan.id);
+  assert.equal(done.state, "done");
+  return { done, ev: JSON.parse(JSON.stringify(buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo-sepolia", chainId: 31337, router: w.router.address, desk: DESK, tokens: w.port.tokens, tag: "celo_testtag0001", fromBlock: 0, date: await chainNow() }))) as RunEvidence };
+}
+const stepTx = (ev: RunEvidence, step: string, group = "NGN") => ev.txs.find((t) => t.step === step && t.group === group)!;
+const mv = (t: { moves?: Move[] }, role: string) => t.moves!.find((m) => m.role === role)!;
+
+describe("chain proof: the conversion is checked from token transfers, not from receipts alone", () => {
+  it("an honest run carries the swap and return movements and every currency verifies as a complete chain of custody", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100\nChidi,50\nBudi,80");
+    for (const g of ["NGN", "IDR"]) for (const s of ["release", "swap", "return", "pay"]) assert.ok(stepTx(ev, s, g), `${g} ${s} recorded`);
+    assert.ok(mv(stepTx(ev, "swap"), "sell") && mv(stepTx(ev, "swap"), "buy") && mv(stepTx(ev, "return"), "return") && mv(stepTx(ev, "pay"), "pay"));
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.deepEqual(failing(v), []);
+    assert.ok(v.checks.some((c) => c.name === "NGN: released USDT = sold + change returned" && c.ok));
+    assert.ok(v.checks.some((c) => c.name === "NGN: everything the swap bought went back to the owner" && c.ok));
+  });
+
+  it("a partial fill verifies: the change that came back is part of the chain of custody", async () => {
+    const w = await world();
+    const { done, ev } = await runWith(w, "Ada,100", (p) => { const orig = p.deskSwap.bind(p); p.deskSwap = (s, b, a, o) => orig(s, b, (a * 9n) / 10n, { ...o, minBuy: 0n }); });
+    assert.ok(done.groups[0].changeTx, "the change was returned and recorded");
+    const changeTx = ev.txs.find((t) => t.moves?.some((m) => m.role === "change"))!;
+    assert.equal(mv(changeTx, "change").amount, "10000000");
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.deepEqual(failing(v), []);
+    // a lie about the change breaks both its own transfer check and the custody equation
+    mv(changeTx, "change").amount = "9999999";
+    const bad = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(bad).some((n) => n.includes("change 9999999")));
+    assert.ok(failing(bad).includes("NGN: released USDT = sold + change returned"));
+  });
+
+  it("the swap transaction replaced by an unrelated successful transaction is caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    const unrelated = await w.tokens.USDT.write.mint([OWNER, 1n]); // a real, successful transaction that is not the swap
+    await pub.waitForTransactionReceipt({ hash: unrelated });
+    stepTx(ev, "swap").hash = unrelated;
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).some((n) => n.startsWith("swap USDT>NGN: sell")), failing(v).join("; "));
+    assert.ok(failing(v).some((n) => n.startsWith("swap USDT>NGN: buy")));
+  });
+
+  it("a swap or return with no declared token movements cannot pass", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    delete stepTx(ev, "swap").moves; delete stepTx(ev, "return").moves;
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).includes("swap USDT>NGN: token movements declared"));
+    assert.ok(failing(v).includes("return NGN: token movements declared"));
+  });
+
+  it("a sold amount off by one unit, or a purchase the chain did not deliver, is caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    mv(stepTx(ev, "swap"), "sell").amount = (BigInt(mv(stepTx(ev, "swap"), "sell").amount) + 1n).toString();
+    let v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.startsWith("swap USDT>NGN: sell")));
+    assert.ok(failing(v).includes("NGN: released USDT = sold + change returned"));
+    const w2 = await world(); const r2 = await runWith(w2, "Ada,100");
+    mv(stepTx(r2.ev, "swap"), "buy").amount = (BigInt(mv(stepTx(r2.ev, "swap"), "buy").amount) + 1n).toString();
+    v = await verifyRun(proofClient, r2.ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.startsWith("swap USDT>NGN: buy")));
+    assert.ok(failing(v).includes("NGN: everything the swap bought went back to the owner"));
+  });
+
+  it("a return that went to anyone but the owner is caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    mv(stepTx(ev, "return"), "return").to = P(99);
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.startsWith("return NGN: return")));
+  });
+
+  it("a run missing a step in a paid currency, or paying in a token the swap did not buy, is caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    ev.txs = ev.txs.filter((t) => t.step !== "swap");
+    let v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).includes("NGN: swap step recorded"));
+    const w2 = await world(); const r2 = await runWith(w2, "Ada,100");
+    r2.ev.payouts[0].token = IDR; // the evidence says the payout was in IDR while the swap bought NGN
+    v = await verifyRun(proofClient, r2.ev, { tagOf: allTagged });
+    assert.ok(failing(v).includes("NGN: payouts are in the token the swap bought"));
+  });
+
+  it("evidence for another chain, a mainnet run with no tag, and a date before the chain made it are all caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    let v = await verifyRun(proofClient, { ...ev, chainId: 1 }, { tagOf: allTagged });
+    assert.ok(failing(v).includes("chain id equals the evidence's"));
+    v = await verifyRun(proofClient, ev, { tagOf: allTagged, strictNetwork: true });
+    assert.ok(failing(v).some((n) => n.includes("matches its chain id")), "a local chain id cannot pass for celo-sepolia in strict mode");
+    const mainnetNoTag = { ...ev, network: "celo" as const }; delete (mainnetNoTag as { tag?: string }).tag;
+    v = await verifyRun(proofClient, mainnetNoTag, { tagOf: allTagged });
+    assert.ok(failing(v).includes("a mainnet run declares the attribution tag"));
+    v = await verifyRun(proofClient, { ...ev, date: "2000-01-01T00:00:00.000Z" }, { tagOf: allTagged });
+    assert.ok(failing(v).includes("evidence date is not before its last transaction"));
+    v = await verifyRun(proofClient, { ...ev, date: "not a date" }, { tagOf: allTagged });
+    assert.ok(failing(v).includes("evidence date is not before its last transaction"));
+  });
+
+  it("a self-consistent story told with a lookalike router, an unknown token or an unpublished desk is caught when pinned", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    const pins = { router: w.router.address, desk: DESK, tokens: [USDT, NGN, IDR, BRL] };
+    assert.deepEqual(failing(await verifyRun(proofClient, ev, { tagOf: allTagged, pins })), [], "the honest run passes with the pins");
+    const lookalike = await viem.deployContract("PayoutRouter");
+    let v = await verifyRun(proofClient, { ...ev, router: lookalike.address }, { tagOf: allTagged, pins });
+    assert.ok(failing(v).includes("router is the published PayoutRouter"));
+    v = await verifyRun(proofClient, { ...ev, desk: P(5) }, { tagOf: allTagged, pins });
+    assert.ok(failing(v).includes("desk is the published agent wallet"));
+    const fakeTokenEv = JSON.parse(JSON.stringify(ev)) as RunEvidence; fakeTokenEv.payouts[0].token = P(77);
+    v = await verifyRun(proofClient, fakeTokenEv, { tagOf: allTagged, pins });
+    assert.ok(failing(v).includes("every token in the evidence is a published stablecoin"));
+  });
+
+  it("empty evidence, a payout declared twice behind one payment, and a payout with no transaction are all caught without crashing the verifier", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,50\nChidi,50");
+    let v = await verifyRun(proofClient, { ...ev, txs: [], payouts: [] }, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).includes("the evidence records at least one transaction and one payout"));
+    const dup = JSON.parse(JSON.stringify(ev)) as RunEvidence; dup.payouts[1] = { ...dup.payouts[0] }; // the second declaration hides behind the first payment
+    v = await verifyRun(proofClient, dup, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).includes("declared payment references are unique"));
+    const noTx = JSON.parse(JSON.stringify(ev)) as RunEvidence; delete (noTx.payouts[0] as { tx?: string }).tx; // as the lost-receipt recovery path can leave it
+    v = await verifyRun(proofClient, noTx, { tagOf: allTagged });
+    assert.equal(v.ok, false);
+    assert.ok(failing(v).includes("every payout belongs to a recorded pay transaction"));
+    const garbage = JSON.parse(JSON.stringify(ev)) as RunEvidence; garbage.payouts[0].amount = "not-a-number";
+    v = await verifyRun(proofClient, garbage, { tagOf: allTagged });
+    assert.equal(v.ok, false, "a malformed amount fails a check; it does not throw");
+  });
+
+  it("router totals count only the named owners: a stranger using the permissionless router cannot inflate them", async () => {
+    const w = await world(); await runWith(w, "Ada,100\nBudi,80");
+    const all = await summarizeRouter(proofClient, w.router.address, 0);
+    assert.equal(all.payouts, 2);
+    const mine = await summarizeRouter(proofClient, w.router.address, 0, 10_000n, undefined, [OWNER]);
+    assert.deepEqual(mine, all, "the owner's own activity is fully counted");
+    const none = await summarizeRouter(proofClient, w.router.address, 0, 10_000n, undefined, [P(1234)]);
+    assert.equal(none.payouts, 0); assert.equal(none.releases, 0); assert.deepEqual(none.volumeByToken, {});
+  });
+
+  it("one transaction cannot serve two steps", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    stepTx(ev, "return").hash = stepTx(ev, "swap").hash;
+    const v = await verifyRun(proofClient, ev, { tagOf: allTagged });
+    assert.ok(failing(v).some((n) => n.endsWith("transaction used once")));
+  });
+
+  it("two evidence files cannot share a transaction or a payment reference", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    const clean = crossRunChecks([ev, { ...ev, runId: "other", txs: ev.txs.map((t, i) => ({ ...t, hash: ("0x" + (i + 1).toString(16).padStart(64, "0")) as Hex })), payouts: ev.payouts.map((p, i) => ({ ...p, ref: ("0x" + (i + 9).toString(16).padStart(64, "0")) as Hex })) }]);
+    assert.ok(clean.every((c) => c.ok), JSON.stringify(clean));
+    const dup = crossRunChecks([ev, { ...ev, runId: "second-copy" }]);
+    assert.ok(dup.some((c) => !c.ok && c.name.startsWith("transaction ")));
+    assert.ok(dup.some((c) => !c.ok && c.name.startsWith("payment reference ")));
   });
 });

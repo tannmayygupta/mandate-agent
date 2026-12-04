@@ -31,6 +31,7 @@
         "check:chain": "tsx scripts/check-chain.ts",
         "check:claims": "tsx scripts/check-claims.ts",
         "altana:quote": "tsx scripts/altana-quote.ts",
+        "textile:wire": "tsx scripts/textile-wire-check.ts",
         "check:evidence": "tsx scripts/check-evidence.ts",
         "evidence": "tsx scripts/export-evidence.ts"
     },

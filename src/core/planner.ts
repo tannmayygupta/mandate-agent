@@ -10,7 +10,7 @@ import { getAddress, isAddress, keccak256, parseUnits, toHex, type Hex } from "v
 import { ACTIVE_CURRENCIES, LOCALS, PARAMS } from "../kit/config.js";
 import type { GroupRun, Mandate, Payee, Plan, PlanItem } from "../kit/store.js";
 import type { Port } from "./ports.js";
-import { applyRelease, checkPay, clonePolicy, type Refusal } from "./policy.js";
+import { applyPay, applyRelease, clonePolicy, type Refusal } from "./policy.js";
 
 export interface PayrollLine { who: string; usd6: bigint; note?: string }
 export interface LineError { line: number; who?: string; reason: string }
@@ -20,7 +20,10 @@ export const makeRef = (...parts: string[]): Hex => keccak256(toHex(parts.join("
 
 /** Decimal text ("120", "$1,200.50", "49.99 USD") -> micro-dollars. Rejects <= 0, more than 6 decimals and anything odd. */
 export function parseUsd(raw: string): bigint | null {
-  const s = raw.trim().replace(/^\$/, "").replace(/\s*(usd[t]?|dollars?)$/i, "").replace(/,/g, "").trim();
+  const t = raw.trim().replace(/^\$/, "").replace(/\s*(usd[t]?|dollars?)$/i, "").trim();
+  // a comma is accepted only as a thousands separator ("1,200.50"); "49,99" (a decimal comma) is ambiguous money and is refused, never guessed
+  if (t.includes(",") && !/^\d{1,3}(,\d{3})+(\.\d{1,6})?$/.test(t)) return null;
+  const s = t.replace(/,/g, "");
   if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
   const v = parseUnits(s, 6);
   return v > 0n ? v : null;
@@ -159,10 +162,12 @@ export async function buildPlan(port: Port, mandate: Mandate, lines: PayrollLine
     const r = applyRelease(pol, nowSec, port.usdt, BigInt(g.usd6), g.releaseRef);
     if (r) errors.push({ line: 0, reason: `the chain would refuse the ${g.currency} release: ${fmtRefusal(r)}` });
   }
+  // payouts are applied one after another on the cloned policy, so the plan's OWN earlier payments count toward the daily limit:
+  // a plan that would exceed it is refused here, before the conversion, not by the chain after the money was already converted
   items.forEach((it, i) => {
     const est = BigInt(it.estLocal ?? "0");
     const withBuffer = est + est / 50n; // +2%: the firm quote can land a little above the preview
-    const r = checkPay(pol, nowSec, port.tokens.local[it.currency]!, getAddress(it.payeeAddress), withBuffer, it.ref);
+    const r = applyPay(pol, nowSec, port.tokens.local[it.currency]!, getAddress(it.payeeAddress), withBuffer, it.ref);
     if (r) errors.push({ line: i + 1, who: it.payeeId, reason: `the chain would refuse this payout: ${fmtRefusal(r)}` });
   });
   if (errors.length) return { ok: false, errors };

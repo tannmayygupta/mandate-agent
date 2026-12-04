@@ -245,6 +245,71 @@ describe("PayoutRouter: token quirks", () => {
   });
 });
 
+describe("PayoutRouter: a hostile token cannot re-enter or double-spend", () => {
+  it("state is written BEFORE the token is called, and a call back into the router gets nothing", async () => {
+    const router = await viem.deployContract("PayoutRouter");
+    const tok = await viem.deployContract("ReentrantToken");
+    const now = await networkHelpers.time.latest();
+    await router.write.configure([desk, BigInt(now + DAY)], { account: owner });
+    await router.write.setPayee([p1, true], { account: owner });
+    await router.write.setPayLimit([tok.address, 100n, 100n], { account: owner });
+    await tok.write.mint([owner, 1_000n]);
+    await tok.write.approve([router.address, 1_000n], { account: owner });
+    const r = ref("reenter");
+    await tok.write.arm([router.address, owner, p1, r]);
+
+    await router.write.pay([tok.address, p1, 60n, r], { account: owner });
+
+    assert.equal(await tok.read.attempted(), true, "the hostile hook ran in the middle of the payout");
+    assert.equal(await tok.read.refBurnedDuringTransfer(), true, "the reference was already burned when the token was called");
+    assert.equal(await tok.read.spentDuringTransfer(), 60n, "the daily counter was already updated when the token was called");
+    assert.equal(await tok.read.reentryReverted(), true, "the token calling the router back as itself is refused");
+    assert.equal(await tok.read.balanceOf([p1]), 60n, "the payee received exactly one payment");
+    assert.equal(await tok.read.balanceOf([owner]), 940n);
+    assert.equal(await tok.read.balanceOf([tok.address]), 0n, "the token contract itself gained nothing");
+    await expectRevert(router.write.pay([tok.address, p1, 60n, r], { account: owner }), "RefAlreadyUsed");
+  });
+});
+
+describe("PayoutRouter: numeric extremes", () => {
+  it("an absurd amount is refused by the limits, and limits at the uint128 ceiling neither overflow nor wrap", async () => {
+    const router = await viem.deployContract("PayoutRouter");
+    const tok = await viem.deployContract("MockERC20", ["BIG", 18]);
+    const now = await networkHelpers.time.latest();
+    const MAX128 = 2n ** 128n - 1n;
+    await router.write.configure([desk, BigInt(now + DAY)], { account: owner });
+    await router.write.setPayee([p1, true], { account: owner });
+    await router.write.setPayLimit([tok.address, MAX128, MAX128], { account: owner });
+    await tok.write.mint([owner, MAX128 + 10n]);
+    await tok.write.approve([router.address, 2n ** 256n - 1n], { account: owner });
+    await expectRevert(router.write.pay([tok.address, p1, 2n ** 256n - 1n, ref("huge")], { account: owner }), "OverPerTxLimit");
+    await expectRevert(router.write.pay([tok.address, p1, MAX128 + 1n, ref("huge2")], { account: owner }), "OverPerTxLimit");
+    await router.write.pay([tok.address, p1, MAX128, ref("ceiling")], { account: owner });
+    assert.equal(await tok.read.balanceOf([p1]), MAX128);
+    await expectRevert(router.write.pay([tok.address, p1, 1n, ref("one-more")], { account: owner }), "OverDailyLimit");
+    assert.equal((await router.read.remainingToday([owner, tok.address]))[0], 0n);
+  });
+
+  it("an 18-decimal token and a 2-decimal token are limited in their own base units, with no hidden 6-decimal assumption", async () => {
+    const router = await viem.deployContract("PayoutRouter");
+    const wei18 = await viem.deployContract("MockERC20", ["W18", 18]);
+    const cent2 = await viem.deployContract("MockERC20", ["C2", 2]);
+    const now = await networkHelpers.time.latest();
+    await router.write.configure([desk, BigInt(now + DAY)], { account: owner });
+    await router.write.setPayee([p1, true], { account: owner });
+    const E18 = 10n ** 18n;
+    await router.write.setPayLimit([wei18.address, 5n * E18, 10n * E18], { account: owner });
+    await router.write.setPayLimit([cent2.address, 500n, 1_000n], { account: owner }); // $5 per payout, $10 per day at 2 decimals
+    await wei18.write.mint([owner, 100n * E18]); await cent2.write.mint([owner, 100_000n]);
+    await wei18.write.approve([router.address, 100n * E18], { account: owner }); await cent2.write.approve([router.address, 100_000n], { account: owner });
+    await router.write.pay([wei18.address, p1, 5n * E18, ref("w1")], { account: owner });
+    await expectRevert(router.write.pay([wei18.address, p1, 5n * E18 + 1n, ref("w2")], { account: owner }), "OverPerTxLimit");
+    await router.write.pay([cent2.address, p1, 500n, ref("c1")], { account: owner });
+    await router.write.pay([cent2.address, p1, 500n, ref("c2")], { account: owner });
+    await expectRevert(router.write.pay([cent2.address, p1, 1n, ref("c3")], { account: owner }), "OverDailyLimit");
+  });
+});
+
 describe("PayoutRouter: an ERC-8021 attribution suffix on the calldata is harmless", () => {
   it("release, pay and payBatch work with the suffix appended, and the suffix decodes back", async () => {
     const { toDataSuffix, fromDataSuffix } = await import("@celo/attribution-tags");

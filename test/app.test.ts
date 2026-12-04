@@ -176,6 +176,8 @@ describe("operator import of a mandate bundle", () => {
       ["release above daily cap", (b) => { b.perReleaseMaxUsd = 999; }, /cannot exceed/],
       ["already expired", (b) => { b.expiresAt = 5; }, /expiresAt/],
       ["key material smuggled into the session", (b) => { b.sessionSerialized = JSON.stringify({ walletAddress: A(1), publicKey: "0x04", expiry: 1, privateKey: "0xdead" }); }, /no key material/],
+      ["a session granted by another wallet than the owner's", (b) => { b.sessionSerialized = JSON.stringify({ walletAddress: A(0xdead), publicKey: "0x04ab", permissions: {}, expiry: 123 }); }, /not the mandate's ownerWallet/],
+      ["two payees a payroll line could confuse", (b) => { b.payees[1].label = "ada"; }, /share the name/],
       ["not a token hash", (b) => { b.tokenHash = "plain-token"; }, /tokenHash/],
       ["no payees", (b) => { b.payees = []; }, /payees/],
       ["bad id", (b) => { b.id = "../etc/passwd"; }, /id must be/],

@@ -95,16 +95,28 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
 
   // ---- 1. release ----
   if (g.state === "pending") {
-    try {
-      const tx: TxInfo = await withRetry("release", 2, async () => {
-        try { return await port.ownerExec([releaseCall(port, usd6, g.releaseRef as Hex)], `release ${g.currency}`); }
-        catch (e) { if (await landed(port, g.releaseRef as Hex)) return { hash: "0x" as Hex, via: "altana", tagged: false } as TxInfo; throw e; }
-      });
-      g.releaseTx = tx.hash === "0x" ? undefined : tx.hash; g.state = "released"; saveNow();
+    // Only the ROUTER's own refusal is final. A relay timeout or a "FAILED" status does not prove the intent did not run (it can still
+    // confirm later), so any other error parks the group: the chain is read first on the next run, and the router's one-time reference
+    // makes sending again safe (a second release with the same reference reverts).
+    const landedAlready = { hash: "0x" as Hex, via: "altana", tagged: false } as TxInfo;
+    let tx: TxInfo | undefined, refusal: string | undefined, unknown: string | undefined;
+    if (await landed(port, g.releaseRef as Hex)) tx = landedAlready; // a previous attempt confirmed late
+    else {
+      try { tx = await withRetry("release", 2, () => port.ownerExec([releaseCall(port, usd6, g.releaseRef as Hex)], `release ${g.currency}`)); }
+      catch (e) {
+        if (await landed(port, g.releaseRef as Hex)) tx = landedAlready;
+        else { const why = explain(e); if (ROUTER_ERRORS.some((n) => why.startsWith(n))) refusal = why; else unknown = why; }
+      }
+    }
+    if (tx) {
+      g.releaseTx = tx.hash === "0x" ? undefined : tx.hash; g.state = "released"; saveNow(); // persisting happens outside the try: a disk error must not turn a landed release into "failed"
       decide({ kind: "release", pair: `USDT>${g.currency}`, reason: `released $${Number(usd6) / 1e6} to the desk under the mandate`, tx: tx.hash });
-    } catch (e) {
-      g.state = "failed"; g.error = `release refused: ${explain(e)}`; failItems(plan, g, g.error);
+    } else if (refusal) {
+      g.state = "failed"; g.error = `release refused: ${refusal}`; failItems(plan, g, g.error);
       decide({ kind: "refused", pair: `USDT>${g.currency}`, reason: g.error }); saveNow(); return;
+    } else {
+      g.attention = `release outcome unknown (${unknown}). Nothing is assumed: running the plan again reads the chain first, and the router's one-time reference makes a retry safe`;
+      decide({ kind: "attention", pair: `USDT>${g.currency}`, reason: g.attention }); saveNow(); return;
     }
   }
 
@@ -112,25 +124,54 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
   if (g.state === "released") {
     const expected = items.reduce((s, it) => s + BigInt(it.estLocal ?? "0"), 0n);
     const minBuy = minBuyFor(expected, slippageBps);
-    // the release is mined, but a lagging RPC may not show the balance yet
-    for (let i = 0; i < 12 && (await port.balanceOf(port.usdt, port.desk)) < usd6; i++) await sleep(1000);
-    let out: SwapOut;
-    try { out = await port.deskSwap(port.usdt, localToken, usd6, { minBuy }); }
-    catch (e) { await refund(port, plan, g, `conversion did not happen (${explain(e)})`); saveNow(); return; }
+    // A conversion that happened without our records (a crash, a timeout, a venue that answered late) is recognised from the desk's own
+    // balances: USDT gone and the local token present. The funds are then accounted from what is there, never refunded blindly.
+    const unrecorded = (sold: bigint, bought: bigint): SwapOut => ({ hash: "0x" as Hex, via: "direct", tagged: false, rfqId: "recovered-from-desk-balances", sold, bought, fee: 0n });
+    let out: SwapOut | undefined;
+    const [usdBefore, localBefore] = await Promise.all([port.balanceOf(port.usdt, port.desk), port.balanceOf(localToken, port.desk)]);
+    if (usdBefore < usd6 && localBefore > 0n) {
+      out = unrecorded(usd6, localBefore);
+      decide({ kind: "recovery", pair: `USDT>${g.currency}`, reason: `the desk already holds ${localBefore} ${local.symbol} and less than the released USDT: an earlier conversion was never recorded; continuing from the desk's balances` });
+    } else {
+      // the release is mined, but a lagging RPC may not show the balance yet
+      for (let i = 0; i < 12 && (await port.balanceOf(port.usdt, port.desk)) < usd6; i++) await sleep(1000);
+      try { out = await port.deskSwap(port.usdt, localToken, usd6, { minBuy }); }
+      catch (e) {
+        // an error does not prove the swap did not happen (a late answer, a receipt timeout): look at the desk before refunding anything
+        let usdAfter: bigint, localAfter: bigint;
+        try { [usdAfter, localAfter] = await Promise.all([port.balanceOf(port.usdt, port.desk), port.balanceOf(localToken, port.desk)]); }
+        catch { g.attention = `the swap failed (${explain(e)}) and the desk balances could not be read to tell whether it happened: nothing is assumed`; decide({ kind: "attention", pair: `USDT>${g.currency}`, reason: g.attention }); saveNow(); return; }
+        if (localAfter > localBefore) {
+          out = unrecorded(usdBefore > usdAfter && usdBefore - usdAfter < usd6 ? usdBefore - usdAfter : usd6, localAfter - localBefore);
+          decide({ kind: "recovery", pair: `USDT>${g.currency}`, reason: `the swap reported an error (${explain(e)}) but ${localAfter - localBefore} ${local.symbol} arrived on the desk: treating it as converted` });
+        } else { await refund(port, plan, g, `conversion did not happen (${explain(e)})`); saveNow(); return; }
+      }
+    }
     if (out.sold > usd6) throw new Error(`venue took more than was released: ${out.sold} > ${usd6}`); // never trust a counterparty's accounting
-    g.swapTx = out.hash; g.rfqId = out.rfqId; g.soldUsd6 = out.sold.toString(); g.boughtLocal = out.bought.toString();
+    // the port reports what the chain delivered. Below the floor the funds are already converted and safe, so the run continues on the
+    // measured amount, but it is recorded loudly: a venue that under-delivers must be visible to the owner.
+    const floorForSold = (minBuy * out.sold) / usd6; // a partial fill is judged on the price: the floor scales with what the venue took
+    if (out.bought < floorForSold) decide({ kind: "anomaly", pair: `USDT>${g.currency}`, reason: `the swap delivered ${out.bought}, below the floor ${floorForSold}: payouts use the measured amount`, tx: out.hash });
+    const known = out.hash !== "0x"; // a recovered conversion has no transaction hash on record (the evidence will say so)
+    g.swapTx = known ? out.hash : undefined; g.rfqId = out.rfqId; g.soldUsd6 = out.sold.toString(); g.boughtLocal = out.bought.toString();
     g.taggedSwap = out.tagged; g.rate = (Number(out.bought) / 10 ** local.decimals) / (Number(out.sold) / 1e6); g.state = "swapped"; saveNow();
-    db.swaps.push({ ts: Date.now(), rfqId: out.rfqId, kind: "payout", sell: port.usdt, buy: localToken, sellAmount: out.sold.toString(), buyAmount: out.bought.toString(), tx: out.hash, sellUsd: Number(out.sold) / 1e6, feeUsd: Number(out.fee) / 1e6, rate: g.rate });
-    decide({ kind: "swap", pair: `USDT>${local.symbol}`, reason: `converted $${Number(out.sold) / 1e6} at ${g.rate?.toFixed(4)} ${local.symbol}/USD`, rate: g.rate, tx: out.hash });
+    if (known) db.swaps.push({ ts: Date.now(), rfqId: out.rfqId, kind: "payout", sell: port.usdt, buy: localToken, sellAmount: out.sold.toString(), buyAmount: out.bought.toString(), tx: out.hash, sellUsd: Number(out.sold) / 1e6, feeUsd: Number(out.fee) / 1e6, rate: g.rate });
+    decide({ kind: "swap", pair: `USDT>${local.symbol}`, reason: `converted $${Number(out.sold) / 1e6} at ${g.rate?.toFixed(4)} ${local.symbol}/USD${known ? "" : " (recovered from the desk's balances)"}`, rate: g.rate, tx: known ? out.hash : undefined });
   }
 
   // ---- 3. return to the owner (never leave funds on the desk) ----
   if (g.state === "swapped") {
     try {
       const bought = BigInt(g.boughtLocal!), change = usd6 - BigInt(g.soldUsd6!);
-      const t1 = await withRetry("return", 4, () => port.deskTransfer(localToken, port.owner, bought, `return ${local.symbol}`));
-      g.returnTx = t1.hash;
-      if (change > 0n) await withRetry("return-change", 4, () => port.deskTransfer(port.usdt, port.owner, change, "return USDT change"));
+      // each transfer is recorded the moment it lands, so a retry after a half-finished return repeats only what is missing
+      if (!g.returnTx) {
+        const t1 = await withRetry("return", 4, () => port.deskTransfer(localToken, port.owner, bought, `return ${local.symbol}`));
+        g.returnTx = t1.hash; saveNow();
+      }
+      if (change > 0n && !g.changeTx) {
+        const t2 = await withRetry("return-change", 4, () => port.deskTransfer(port.usdt, port.owner, change, "return USDT change"));
+        g.changeTx = t2.hash; saveNow();
+      }
       g.state = "returned"; saveNow();
     } catch (e) {
       // funds are on the desk, the group stays at "swapped": running the plan again retries the return

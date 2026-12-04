@@ -16,6 +16,8 @@ export interface SimFaults {
   relayFailures?: number;
   /** quote worse than the preview by this many bps */
   badQuoteBps?: number;
+  /** the venue takes only this share (in bps) of the USDT offered and the buy amount scales with it: a partial fill */
+  partialFillBps?: number;
   /** next N owner executions LAND ON CHAIN but the caller never learns (receipt timeout): the idempotency stress case */
   dropReceipt?: number;
 }
@@ -134,10 +136,13 @@ export class SimPort implements Port {
   async deskSwap(sell: Address, buy: Address, sellAmount: bigint, opts: { minBuy: bigint }): Promise<SwapOut> {
     if (this.faults.swapFailures && this.faults.swapFailures > 0) { this.faults.swapFailures--; throw new PortError("venue error 502 (simulated)", "upstream", true); }
     if (sellAmount < 1_000_000n) throw new PortError("below the venue minimum (about $1)", "below_min");
-    const bought = this.firmBuy(buy, sellAmount, this.faults.badQuoteBps ?? 0);
-    if (bought < opts.minBuy) throw new PortError(`quote below limit: ${bought} < ${opts.minBuy}`, "below_limit");
-    this.debit(sell, this.desk, sellAmount); this.credit(buy, this.desk, bought);
-    const tx = this.rec("desk-swap", "direct", true, "textile-swap", { sell, buy, sellAmount, bought });
-    return { ...tx, rfqId: `sim_rfq_${this.n}`, sold: sellAmount, bought, fee: (sellAmount * 7n) / 10_000n };
+    const taken = this.faults.partialFillBps !== undefined ? (sellAmount * BigInt(this.faults.partialFillBps)) / 10_000n : sellAmount;
+    const bought = this.firmBuy(buy, taken, this.faults.badQuoteBps ?? 0);
+    // a partial fill is judged on the price, not the size: scale the floor to what was actually taken
+    const floor = taken === sellAmount ? opts.minBuy : (opts.minBuy * taken) / sellAmount;
+    if (bought < floor) throw new PortError(`quote below limit: ${bought} < ${floor}`, "below_limit");
+    this.debit(sell, this.desk, taken); this.credit(buy, this.desk, bought);
+    const tx = this.rec("desk-swap", "direct", true, "textile-swap", { sell, buy, sellAmount: taken, bought });
+    return { ...tx, rfqId: `sim_rfq_${this.n}`, sold: taken, bought, fee: (taken * 7n) / 10_000n };
   }
 }

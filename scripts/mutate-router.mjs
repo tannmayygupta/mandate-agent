@@ -23,6 +23,8 @@ const mutants = [
   ["owner isolation broken: payees shared across owners", "isPayee[msg.sender][payee] = allowed;", "isPayee[address(0)][payee] = allowed;"],
   ["transfer failure ignored (false return accepted)", "if (ret.length != 0 && (ret.length < 32 || !abi.decode(ret, (bool)))) revert TransferFailed();", ""],
   ["zero amount accepted", "if (amount == 0) revert ZeroAmount();\n        if (!isPayee", "if (!isPayee"],
+  ["reentrancy: the token is called BEFORE the reference and the daily counter are written", "_useRef(owner, ref);\n        _spend(payLimit[owner][token], paySpent[owner][token], token, amount);\n        _transferFrom(token, owner, payee, amount);", "_transferFrom(token, owner, payee, amount);\n        _useRef(owner, ref);\n        _spend(payLimit[owner][token], paySpent[owner][token], token, amount);"],
+  ["no replay protection on release", "_useRef(owner, ref);\n        _spend(releaseLimit[owner][token]", "_spend(releaseLimit[owner][token]"],
 ];
 
 copyFileSync(FILE, BACKUP);

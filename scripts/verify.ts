@@ -5,7 +5,17 @@ import { join } from "node:path";
 import { createPublicClient, http, type Hex } from "viem";
 import { celo, celoSepolia } from "viem/chains";
 import { fromDataSuffix, verifyTx } from "@celo/attribution-tags";
-import { verifyRun, type ProofClient, type RunEvidence } from "../src/core/chainProof.js";
+import { crossRunChecks, verifyRun, type Pins, type ProofClient, type RunEvidence } from "../src/core/chainProof.js";
+import { readDeployment } from "../src/live/network.js";
+import { LOCALS, STABLES } from "../src/kit/config.js";
+
+/** What the evidence is tied to: the committed deployment record and the published token constants, never the evidence itself. */
+function pinsFor(net: RunEvidence["network"]): Pins | undefined {
+  const d = readDeployment(net) as (ReturnType<typeof readDeployment> & { deployer?: `0x${string}` }) | null;
+  if (!d) return undefined;
+  const tokens = net === "celo" ? [STABLES.USDT.address, ...Object.values(LOCALS).map((l) => l.address)] : [d.usdt, ...Object.values(d.local ?? {})].filter((x): x is `0x${string}` => !!x);
+  return { router: d.router, ...(d.deployer ? { desk: d.deployer } : {}), tokens };
+}
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const only = arg("--network"), fileArg = arg("--file");
@@ -14,6 +24,13 @@ const files = fileArg ? [fileArg] : existsSync(dir) ? readdirSync(dir).filter((f
 if (!files.length) { console.log("no run evidence found in evidence/*-run-*.json: nothing to verify (this is NOT a pass)"); process.exit(2); }
 
 let failed = 0, checked = 0;
+const all = files.map((f) => JSON.parse(readFileSync(f, "utf8")) as RunEvidence).filter((r) => !only || r.network === only);
+if (all.length > 1) {
+  const cross = crossRunChecks(all);
+  console.log("\ncross-run checks");
+  for (const c of cross) console.log(`  ${c.ok ? "ok  " : "FAIL"}  ${c.name}: ${c.detail}`);
+  if (cross.some((c) => !c.ok)) failed++;
+}
 for (const f of files) {
   const run = JSON.parse(readFileSync(f, "utf8")) as RunEvidence;
   if (only && run.network !== only) continue;
@@ -26,7 +43,9 @@ for (const f of files) {
     const tx = await client.getTransaction({ hash });
     return fromDataSuffix(tx.input)?.codes ?? [];
   };
-  const v = await verifyRun(client as unknown as ProofClient, run, { tagOf });
+  const pins = pinsFor(run.network);
+  const v = await verifyRun(client as unknown as ProofClient, run, { tagOf, strictNetwork: true, pins });
+  if (!pins) v.checks.push({ name: "the router is tied to a published deployment", ok: false, detail: `deployments/${run.network}.json is missing: this evidence cannot be tied to a router we published (a lookalike contract would verify)`, severity: "fail" }), v.ok = false;
   checked++;
   console.log(`\n${v.ok ? "PASS" : "FAIL"}  ${f}  (${run.network}, ${run.txs.length} txs, ${run.payouts.length} payouts)`);
   for (const c of v.checks) console.log(`  ${c.ok ? "ok  " : c.severity === "info" ? "info" : "FAIL"}  ${c.name}: ${c.detail}`);

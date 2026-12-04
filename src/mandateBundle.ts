@@ -40,11 +40,17 @@ export function validateBundle(raw: unknown, nowSec = Math.floor(Date.now() / 10
       seenId.add(pid.toLowerCase()); seenAddr.add(addr);
       payees.push({ id: pid, label: plabel, address: addr, currency: cur, maxPerPayoutUsd: max });
     });
+    // a payroll line names a payee by label OR id: any name that could mean two people is refused up front
+    const names = new Map<string, number>();
+    payees.forEach((p, i) => { for (const n of new Set([p.label.toLowerCase(), p.id.toLowerCase()])) { if (!n) continue; const prev = names.get(n); if (prev !== undefined && prev !== i) errors.push(`payees[${i}] and payees[${prev}] share the name "${n}" (a label or id): a payroll line could mean either`); else names.set(n, i); } });
   }
 
   let sessionSerialized: string | undefined;
   if (o.sessionSerialized !== undefined) {
-    try { const s = JSON.parse(String(o.sessionSerialized)); if (!s?.walletAddress || !s?.publicKey || typeof s?.expiry !== "number") throw new Error(); if ("privateKey" in s || "signer" in s) errors.push("sessionSerialized must contain no key material"); sessionSerialized = String(o.sessionSerialized); }
+    try { const s = JSON.parse(String(o.sessionSerialized)); if (!s?.walletAddress || !s?.publicKey || typeof s?.expiry !== "number") throw new Error(); if ("privateKey" in s || "signer" in s) errors.push("sessionSerialized must contain no key material");
+      // the engine returns funds to `ownerWallet`: a session granted by a DIFFERENT wallet would split custody between two owners
+      if (ownerWallet && getAddress(s.walletAddress) !== ownerWallet) errors.push(`sessionSerialized was granted by wallet ${getAddress(s.walletAddress)}, not the mandate's ownerWallet ${ownerWallet}`);
+      sessionSerialized = String(o.sessionSerialized); }
     catch { errors.push("sessionSerialized must be the JSON of a serialized session"); }
   }
   for (const k of ["grantTx", "revokeTx"] as const) if (o[k] !== undefined && !hex(o[k], 66)) errors.push(`${k} must be a 32-byte hex hash`);

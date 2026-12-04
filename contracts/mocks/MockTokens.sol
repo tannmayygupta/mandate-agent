@@ -10,6 +10,10 @@ contract MockERC20 {
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
 
+    // like every real token: the evidence verifier reads these events
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+
     constructor(string memory n, uint8 d) {
         name = n;
         decimals = d;
@@ -17,16 +21,19 @@ contract MockERC20 {
 
     function mint(address to, uint256 amt) external {
         balanceOf[to] += amt;
+        emit Transfer(address(0), to, amt);
     }
 
     function approve(address s, uint256 a) external returns (bool) {
         allowance[msg.sender][s] = a;
+        emit Approval(msg.sender, s, a);
         return true;
     }
 
     function transfer(address to, uint256 a) external returns (bool) {
         balanceOf[msg.sender] -= a;
         balanceOf[to] += a;
+        emit Transfer(msg.sender, to, a);
         return true;
     }
 
@@ -36,6 +43,7 @@ contract MockERC20 {
         allowance[f][msg.sender] = al - a;
         balanceOf[f] -= a;
         balanceOf[to] += a;
+        emit Transfer(f, to, a);
         return true;
     }
 }

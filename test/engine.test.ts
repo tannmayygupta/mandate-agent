@@ -19,6 +19,7 @@ const { parsePayroll, buildPlan, parseUsd } = await import("../src/core/planner.
 const { executePlan, sweepDesk, splitLocal } = await import("../src/core/engine.js");
 const { deriveConfig, setupCalls } = await import("../src/core/setup.js");
 const { routerAbi } = await import("../src/core/routerAbi.js");
+const { PortError } = await import("../src/core/ports.js");
 type Mandate = import("../src/kit/store.js").Mandate;
 type Plan = import("../src/kit/store.js").Plan;
 
@@ -116,6 +117,15 @@ describe("plan validation", () => {
     assert.match((await planErrors(f3.port, f3.mandate, "Ada,100"))[0], /Expired/);
     const f4 = fixture(); f4.port.policy = (await import("../src/core/policy.js")).newPolicy();
     assert.match((await planErrors(f4.port, f4.mandate, "Ada,100"))[0], /NotConfigured/);
+  });
+  test("payouts that TOGETHER exceed the on-chain daily payout limit are refused before any conversion, not by the chain afterwards", async () => {
+    const { port, mandate } = fixture({ dailyCapUsd: 400, perReleaseMaxUsd: 400 });
+    // limits sized for a weaker naira (1000/USD) than today's preview (1500/USD): each payout passes alone, the two together do not
+    port.applyConfig(deriveConfig(mandate, DESK, port.tokens, { NGN: 1000, IDR: 16000, BRL: 5.6, ARS: 1650, COP: 3230 }));
+    const errs = await planErrors(port, mandate, "Ada,200\nChidi,200");
+    assert.equal(errs.length, 1, J(errs));
+    assert.match(errs[0], /OverDailyLimit/);
+    assert.deepEqual(await planErrors(port, mandate, "Ada,200"), [], "one of them alone is fine");
   });
   test("a mandate that is revoked or expired cannot be planned against", async () => {
     const f1 = fixture({ status: "revoked" });
@@ -269,6 +279,45 @@ describe("failure handling: money is never lost and never left on the desk", () 
     assert.equal(r.state, "done");
     assert.equal(port.log.filter((l) => l.label === "release NGN").length, 1);
   });
+  test("a partial fill whose USDT-change return fails: the re-run returns only the change (never the local token twice), then pays", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    port.faults.partialFillBps = 9000; // the venue takes 90% of the USDT: $10 of change must come back
+    const orig = port.deskTransfer.bind(port);
+    let failChange = true;
+    port.deskTransfer = async (token, to, amount, label) => { if (failChange && token === USDT) throw new PortError("rpc error (simulated)", "rpc", true); return orig(token, to, amount, label); };
+    let r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "attention");
+    assert.equal(r.groups[0].state, "swapped");
+    assert.ok(r.groups[0].returnTx, "the local-token return landed and was recorded");
+    assert.equal(r.groups[0].changeTx, undefined);
+    assert.equal(port.get(USDT, DESK), 10_000_000n, "only the change is still on the desk");
+    assert.equal(port.get(NGN, DESK), 0n, "the converted funds already reached the owner");
+    failChange = false;
+    r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done", J(r.groups[0]));
+    const localReturns = port.log.filter((l) => l.kind === "desk-transfer" && (l.detail as { token: Address }).token === NGN);
+    assert.equal(localReturns.length, 1, "the local token went back exactly once");
+    assert.equal(port.log.filter((l) => l.label === "return USDT change").length, 1, "the change went back exactly once");
+    assert.ok(r.groups[0].changeTx);
+    assert.equal(port.get(USDT, DESK) + port.get(NGN, DESK), 0n, "nothing is left on the desk");
+    assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!));
+  });
+  test("a swap that delivers below the floor is recorded as an anomaly and the run continues on the measured amount", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    port.faults.badQuoteBps = 300; // 3% under the preview; the floor is 1%
+    const orig = port.deskSwap.bind(port);
+    port.deskSwap = (s, b, a, o) => orig(s, b, a, { ...o, minBuy: 0n }); // a venue that under-delivers after the dry run
+    const before = db.decisions.length;
+    const r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done");
+    const anomaly = db.decisions.slice(before).find((d) => d.kind === "anomaly");
+    assert.ok(anomaly, "the shortfall is on the record");
+    assert.match(anomaly!.reason, /below the floor/);
+    assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!), "the payee received exactly the measured amount");
+    assert.equal(port.get(NGN, DESK), 0n);
+  });
   test("the payout is refused (payee removed on chain): converted funds are safe with the owner; fixing the cause and re-running pays", async () => {
     const { port, mandate } = fixture();
     const plan = await propose(port, mandate, "Ada,100\nChidi,50");
@@ -308,17 +357,68 @@ describe("failure handling: money is never lost and never left on the desk", () 
     assert.equal(port.log.filter((l) => l.label === "pay NGN").length, 1);
     assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!));
   });
-  test("transient relay failures are retried; permanent ones surface as a refusal with the reason", async () => {
+  test("transient relay failures are retried; a persistent one parks the group as UNKNOWN (never failed), and a re-run finishes with exactly one release", async () => {
     const { port, mandate } = fixture();
     port.faults.relayFailures = 1;
     assert.equal((await executePlan(port, mandate, (await propose(port, mandate, "Ada,100")).id)).state, "done");
     const { port: p2, mandate: m2 } = fixture();
     const plan = await propose(p2, m2, "Ada,100");
     p2.faults.relayFailures = 5;
-    const r = await executePlan(p2, m2, plan.id);
-    assert.equal(r.groups[0].state, "failed");
-    assert.match(r.groups[0].error!, /relay rejected/);
+    let r = await executePlan(p2, m2, plan.id);
+    assert.equal(r.state, "attention");
+    assert.equal(r.groups[0].state, "pending", "a relay error does not prove the release did not run, so it is not a final refusal");
+    assert.match(r.groups[0].attention!, /release outcome unknown/);
+    assert.match(r.groups[0].attention!, /relay rejected/);
     assert.equal(p2.get(USDT, OWNER), 10_000_000_000n);
+    p2.faults.relayFailures = 0;
+    r = await executePlan(p2, m2, plan.id);
+    assert.equal(r.state, "done");
+    assert.equal(p2.log.filter((l) => l.label === "release NGN").length, 1);
+  });
+  test("the release confirms LATE after the caller gave up: the next run finds it on chain and never releases twice", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    const g = plan.groups[0];
+    const orig = port.ownerExec.bind(port);
+    port.ownerExec = async () => { throw new PortError("relay still PENDING after waiting (simulated)", "timeout", true); };
+    let r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "attention");
+    assert.equal(r.groups[0].state, "pending");
+    port.ownerExec = orig;
+    // the intent runs after all
+    await orig([{ to: ROUTER, data: encodeFunctionData({ abi: routerAbi, functionName: "release", args: [USDT, BigInt(g.usd6), g.releaseRef as `0x${string}`] }) }], "late release");
+    r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done", J(r.groups[0]));
+    assert.equal(port.log.filter((l) => l.kind === "owner-exec" && JSON.stringify(l.detail).includes("release")).length, 1, "exactly one release reached the chain");
+    assert.equal(port.get(USDT, OWNER), 10_000_000_000n - 100_000_000n);
+  });
+  test("the swap lands but the caller sees an error: the desk's balances show it, so nothing is refunded and the run continues", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    const orig = port.deskSwap.bind(port);
+    port.deskSwap = async (...a) => { await orig(...a); throw new PortError("timed out waiting for the swap receipt (simulated; the swap DID land)", "timeout", true); };
+    const before = db.decisions.length;
+    const r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done", J(r.groups[0]));
+    assert.equal(r.groups[0].refundTx, undefined, "no refund was attempted");
+    assert.equal(port.log.filter((l) => l.kind === "desk-swap").length, 1, "one swap");
+    assert.equal(r.groups[0].swapTx, undefined, "its hash is unknown and the record says so");
+    assert.ok(db.decisions.slice(before).some((d) => d.kind === "recovery"));
+    assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!));
+    assert.equal(port.get(USDT, DESK) + port.get(NGN, DESK), 0n);
+  });
+  test("a crash after the swap but before it was recorded: the next run recognises the conversion from the desk and finishes", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    const g = plan.groups[0];
+    await port.ownerExec([{ to: ROUTER, data: encodeFunctionData({ abi: routerAbi, functionName: "release", args: [USDT, BigInt(g.usd6), g.releaseRef as `0x${string}`] }) }], "release NGN");
+    g.state = "released"; plan.state = "executing"; // exactly what was saved before the crash
+    await port.deskSwap(USDT, NGN, BigInt(g.usd6), { minBuy: 0n }); // the swap that happened without being recorded
+    const r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done", J(r.groups[0]));
+    assert.equal(port.log.filter((l) => l.kind === "desk-swap").length, 1, "no second swap");
+    assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!));
+    assert.equal(port.get(USDT, DESK) + port.get(NGN, DESK), 0n);
   });
   test("sweepDesk returns anything left on the desk to the owner", async () => {
     const { port } = fixture();

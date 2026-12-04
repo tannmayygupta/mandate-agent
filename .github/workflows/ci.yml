@@ -29,7 +29,7 @@ jobs:
         run: |
           if git grep -nE '(PRIVATE_KEY|SECRET|API_KEY)=0x?[0-9a-fA-F]{32,}' -- . ':!.env.example'; then echo "a key-like value is committed"; exit 1; fi
   mutation:
-    # injects 14 realistic bugs into the contract one at a time; every one must be caught by the test suite
+    # injects 16 realistic bugs into the contract one at a time; every one must be caught by the test suite
     runs-on: ubuntu-latest
     needs: test
     steps:
