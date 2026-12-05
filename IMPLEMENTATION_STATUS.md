@@ -141,7 +141,7 @@ Test totals at this commit: 141 app tests, 67 contract tests. Mutation check: 16
 | Field | Content |
 |---|---|
 | Status | IN_PROGRESS |
-| Missing work | a public URL; a reject button for the Gateway inbox (the API route exists); real data on `/proof` |
+| Missing work | a public URL; real data on `/proof`. (The Reject button for the Gateway inbox now exists and calls `POST /api/plans/:id/reject`; it was driven only by the route's test, not clicked in a browser) |
 | Dependencies | a host (the owner's choice); real runs for real content |
 | Implementation | `src/app.ts`, `src/web/`; `/mandate`, `/refusals`, `/proof`, `/app` (owner token); every simulated page says so |
 | Tests | `test/site.test.ts`, `test/app.test.ts` |
