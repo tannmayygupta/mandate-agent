@@ -29,18 +29,22 @@ export interface RegistrationFileInput {
   agentId?: bigint | number | string;
   /** set ONLY when the paid x402 route is live: it adds the service and turns x402Support on */
   x402Endpoint?: string;
+  /** false when nothing is hosted at baseUrl (e.g. a testnet identity before deployment): the file then lists only the source repository */
+  hosted?: boolean;
+  sourceUrl?: string;
 }
 
 export function buildRegistrationFile(i: RegistrationFileInput) {
   const base = i.baseUrl.replace(/\/$/, "");
+  const hosted = i.hosted ?? true;
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: i.name,
     description: i.description,
-    image: `${base}/logo.svg`,
+    ...(hosted ? { image: `${base}/logo.svg` } : {}),
     services: [
-      { name: "web", endpoint: base },
-      { name: "proof", endpoint: `${base}/proof` },
+      ...(hosted ? [{ name: "web", endpoint: base }, { name: "proof", endpoint: `${base}/proof` }] : []),
+      ...(i.sourceUrl ? [{ name: "source", endpoint: i.sourceUrl }] : []),
       ...(i.x402Endpoint ? [{ name: "x402", endpoint: i.x402Endpoint }] : []),
     ],
     x402Support: !!i.x402Endpoint,

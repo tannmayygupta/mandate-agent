@@ -1,14 +1,12 @@
 // Sanity tests for the infrastructure kit and the Stablecoin Corridors configuration (simulated chain, no network).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { generatePrivateKey } from "viem/accounts";
 import { concat, getAddress, isAddress, parseUnits } from "viem";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-test-"));
+process.env.DATA_DIR = tempDataDir("mandate-test-");
 process.env.AGENT_PRIVATE_KEY = generatePrivateKey();
 process.env.ATTRIBUTION_CODE = "celo_test00000001";
 

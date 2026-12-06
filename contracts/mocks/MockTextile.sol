@@ -7,7 +7,7 @@ interface IERC20Min {
 }
 
 /// Test-only stand-in for the Textile reactor: the caller (taker) sells `sell` and receives `buy` from this contract's
-/// inventory at a rate the test chooses. NOT deployed anywhere.
+/// inventory at a rate the test chooses. Deployed only on Celo Sepolia, by scripts/sepolia-e2e.ts (Textile has no testnet).
 contract MockTextile {
     bool public broken;
 

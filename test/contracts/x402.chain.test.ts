@@ -4,9 +4,6 @@
 // This proves money actually moves and replays/underfunded payers fail; it does NOT prove api.x402.celo.org (needs the seller key).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { network } from "hardhat";
@@ -15,9 +12,10 @@ import { ExactEvmScheme as ClientScheme } from "@x402/evm/exact/client";
 import { ExactEvmScheme as FacilitatorScheme } from "@x402/evm/exact/facilitator";
 import { toFacilitatorEvmSigner } from "@x402/evm";
 import { x402Facilitator } from "@x402/core/facilitator";
+import { tempDataDir } from "../tempDir.js";
 
 process.env.SIM = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-x402-"));
+process.env.DATA_DIR = tempDataDir("mandate-x402-");
 
 const cfg = await import("../../src/kit/config.js");
 const { createApp } = await import("../../src/app.js");

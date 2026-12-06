@@ -5,13 +5,11 @@
 // writing token storage on the fork. Run: npm run test:fork
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { decodeFunctionData, encodeAbiParameters, erc20Abi, getAddress, keccak256, pad, parseAbiParameters, toHex, zeroAddress, type Address, type Hex } from "viem";
 import { network } from "hardhat";
+import { tempDataDir } from "../tempDir.js";
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-fork-"));
+process.env.DATA_DIR = tempDataDir("mandate-fork-");
 process.env.RETRY_BASE_MS = "1";
 
 const cfg = await import("../../src/kit/config.js");

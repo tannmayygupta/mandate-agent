@@ -3,16 +3,14 @@
 // own signing digest, so what is proven here is the wire format: raw body bytes, method, path + query, freshness, replay.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, recoverMessageAddress, type Address, type Hex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { SelfAgent, computeSigningMessage } from "@selfxyz/agent-sdk";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
 process.env.RETRY_BASE_MS = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-self-"));
+process.env.DATA_DIR = tempDataDir("mandate-self-");
 
 const { db } = await import("../src/kit/store.js");
 const { SimPort } = await import("../src/core/simPort.js");

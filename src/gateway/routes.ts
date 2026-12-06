@@ -18,7 +18,7 @@ export interface GatewayDeps {
   /** x402 payment middleware for the quote route; absent = the quote route does not exist */
   payment?: MiddlewareHandler;
   /** indicative local units per USD (Textile preview); injected so tests need no network */
-  rates?: (code: CurrencyCode, usd: number) => Promise<{ ok: boolean; rate: number; reason?: string }>;
+  rates?: (code: CurrencyCode, usd: number) => Promise<{ ok: boolean; rate: number; reason?: string; source?: string }>;
   /** most proposals a mandate's inbox may hold at once */
   maxOpenProposals?: number;
 }
@@ -45,7 +45,7 @@ export function mountGateway(app: Hono, deps: AppDeps, g: GatewayDeps, view: (p:
       const r = await rates(code, usd);
       if (!r.ok) return c.json(refuse("textile", r.reason ?? "no quote available"), 503);
       db.quotesServed++; saveNow();
-      return c.json({ ok: true, usd, currency: code, token: LOCALS[code].symbol, localPerUsd: r.rate, estimatedLocal: Number((usd * r.rate).toFixed(LOCALS[code].decimals > 6 ? 4 : 2)), source: "Textile FX indicative preview (includes the venue's fee and spread); a firm quote is requested at execution time", asOf: new Date().toISOString() });
+      return c.json({ ok: true, usd, currency: code, token: LOCALS[code].symbol, localPerUsd: r.rate, estimatedLocal: Number((usd * r.rate).toFixed(LOCALS[code].decimals > 6 ? 4 : 2)), source: r.source ?? "Textile FX indicative preview (includes the venue's fee and spread); a firm quote is requested at execution time", asOf: new Date().toISOString() });
     });
   }
 

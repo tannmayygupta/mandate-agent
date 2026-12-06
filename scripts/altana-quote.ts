@@ -38,10 +38,14 @@ const mandate: Mandate = { id: "quote", createdAt: 0, ownerWallet: DESK, label: 
 const onchain = deriveConfig(mandate, DESK, tokens as never, { NGN: 1500 });
 const feeToken = net === "celo" ? (fc.currencies.find((c) => c.address.toLowerCase() === STABLES.USDT.address.toLowerCase())?.address as Address | undefined) : undefined;
 const perms = sessionPermissions(ROUTER, onchain, AGENT_SIGNATURES, { ...(feeToken ? { token: feeToken } : {}), limit: feeToken ? 5_000_000n : 10n ** 17n });
-const ownerSigner = signerFromPrivateKey(key("TEST_OWNER_PRIVATE_KEY"));
+// A quote PROVISIONS the account at the relay with an EIP-7702 authorization at the EOA's current nonce; after that, one plain transaction
+// from the EOA makes every relayed call fail ("invalid auth item nonce"). So the default is a throwaway owner: the encoding and the fee are
+// what is under test. --as-owner quotes for TEST_OWNER (to see its real balance needs) and then that key must send nothing but relayed calls.
+const asOwner = process.argv.includes("--as-owner");
+const ownerSigner = signerFromPrivateKey(asOwner ? key("TEST_OWNER_PRIVATE_KEY") : generatePrivateKey());
 const sessionSigner = signerFromPrivateKey(key("SESSION_PRIVATE_KEY"));
 const wallet = { address: ownerSigner.address as Address };
-console.log(`\nowner wallet (= its key's address) ${wallet.address}; session key ${sessionSigner.address}`);
+console.log(`\nowner wallet ${wallet.address} (${asOwner ? "TEST_OWNER: it is now provisioned at the relay; send it NO plain transaction before its first relayed call" : "a throwaway key: the real owner is not provisioned by this check"}); session key ${sessionSigner.address}`);
 
 try {
   const q = await client.quoteGrantSession({ wallet: wallet as never, signer: ownerSigner, chainId: cfg.chainId, permissions: perms, expiry: mandate.expiresAt, sessionSigner, ...(feeToken ? { feeToken } : {}) });

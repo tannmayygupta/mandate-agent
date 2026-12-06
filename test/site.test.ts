@@ -2,13 +2,11 @@
 // and honest empty states. Plus the price-floor boundary.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, type Address } from "viem";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-site-"));
+process.env.DATA_DIR = tempDataDir("mandate-site-");
 
 const cfg = await import("../src/kit/config.js");
 const { db } = await import("../src/kit/store.js");

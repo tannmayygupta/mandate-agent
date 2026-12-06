@@ -53,16 +53,17 @@ if (net === "celo-sepolia") {
 
 await registryProbe("Celo mainnet", REGISTRIES.celo);
 
-// tokens we pay in and convert from
+// tokens we pay in and convert from. The Altana relay refuses to move a token whose symbol() is not a string (seen on Sepolia)
+const hasSymbol = (s: unknown) => typeof s === "string" && s.length > 0;
 for (const s of Object.values(STABLES)) {
   const n = await hasCode(s.address);
   const [sym, dec] = [await read<string>(s.address, "symbol"), await read<number>(s.address, "decimals")];
-  row(n > 0 && Number(dec) === s.decimals, `${s.symbol} ${s.address}`, `code ${n} bytes, symbol "${sym}", decimals ${dec} (config ${s.decimals})`);
+  row(n > 0 && Number(dec) === s.decimals && hasSymbol(sym), `${s.symbol} ${s.address}`, `code ${n} bytes, symbol "${sym}", decimals ${dec} (config ${s.decimals})`);
 }
 for (const l of Object.values(LOCALS)) {
   const n = await hasCode(l.address);
   const [sym, dec] = [await read<string>(l.address, "symbol"), await read<number>(l.address, "decimals")];
-  row(n > 0 && Number(dec) === l.decimals, `${l.code} ${l.address}`, `code ${n} bytes, symbol "${sym}" (config ${l.symbol}), decimals ${dec} (config ${l.decimals})`);
+  row(n > 0 && Number(dec) === l.decimals && hasSymbol(sym), `${l.code} ${l.address}`, `code ${n} bytes, symbol "${sym}" (config ${l.symbol}), decimals ${dec} (config ${l.decimals})`);
   if (sym && String(sym).toLowerCase() !== l.symbol.toLowerCase()) row(false, `${l.code} symbol`, `chain says "${sym}", config says "${l.symbol}" (informational: a wrapper may use another ticker)`);
 }
 

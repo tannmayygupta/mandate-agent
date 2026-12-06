@@ -1,13 +1,12 @@
 // Findings of the independent review that are pure logic: ambiguous money text, ambiguous payee names, and what boot recovery may sweep.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getAddress, type Address } from "viem";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-hardening-"));
+process.env.DATA_DIR = tempDataDir("mandate-hardening-");
 
 const { parseUsd, parsePayroll } = await import("../src/core/planner.js");
 const { validateBundle } = await import("../src/mandateBundle.js");

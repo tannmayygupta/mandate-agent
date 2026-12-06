@@ -3,13 +3,11 @@
 // (nothing secret is ever persisted). The real relay is exercised by scripts/sepolia-e2e.ts when testnet funds exist.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, type Address, type Hex } from "viem";
 import { generatePrivateKey } from "viem/accounts";
+import { tempDataDir } from "./tempDir.js";
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-altana-"));
+process.env.DATA_DIR = tempDataDir("mandate-altana-");
 
 const cfgMod = await import("../src/kit/config.js");
 const { deriveConfig, sessionPermissions } = await import("../src/core/setup.js");

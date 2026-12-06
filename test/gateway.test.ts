@@ -3,17 +3,15 @@
 // against a fake facilitator, so no network is needed.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, type Address } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
 process.env.RETRY_BASE_MS = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-gw-"));
+process.env.DATA_DIR = tempDataDir("mandate-gw-");
 
 const cfg = await import("../src/kit/config.js");
 const { db } = await import("../src/kit/store.js");

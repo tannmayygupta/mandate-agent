@@ -52,6 +52,8 @@ export interface RunEvidence {
   fromBlock: number;
   txs: RunTx[];
   payouts: RunPayout[];
+  /** currencies of the plan that were not paid when the evidence was written (state and the engine's reason): a partial run says so */
+  unpaid?: { currency: string; state: string; note: string }[];
 }
 
 export interface Check { name: string; ok: boolean; detail: string; severity: "fail" | "info" }
@@ -70,7 +72,17 @@ export const EXPECTED_CHAIN_ID: Record<RunEvidence["network"], number> = { celo:
 const transferAbi = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"]);
 const sumOf = (xs: bigint[]) => xs.reduce((s, v) => s + v, 0n);
 
-export async function verifyRun(client: ProofClient, run: RunEvidence, opts: { tagOf?: TagOf; strictNetwork?: boolean; pins?: Pins } = {}): Promise<RunVerdict> {
+export interface VerifyOpts {
+  tagOf?: TagOf;
+  strictNetwork?: boolean;
+  pins?: Pins;
+  /** the highest block the chain treats as final (viem: getBlock({ blockTag: "finalized" })) */
+  finalizedBlock?: () => Promise<bigint>;
+  /** the router's runtime code must equal the compiled artifact (PayoutRouter has no immutables, so equality is exact) */
+  routerCode?: { expected: Hex; get: (a: Address) => Promise<Hex | undefined> };
+}
+
+export async function verifyRun(client: ProofClient, run: RunEvidence, opts: VerifyOpts = {}): Promise<RunVerdict> {
   const checks: Check[] = [];
   const add = (name: string, ok: boolean, detail: string, severity: "fail" | "info" = "fail") => checks.push({ name, ok, detail, severity });
   const router = getAddress(run.router), owner = getAddress(run.owner), desk = getAddress(run.desk);
@@ -98,6 +110,7 @@ export async function verifyRun(client: ProofClient, run: RunEvidence, opts: { t
     add("chain id equals the evidence's", id === run.chainId, `client reads chain ${id}, evidence says ${run.chainId}`);
   } catch (e) { add("chain id equals the evidence's", false, `cannot read the chain id: ${(e as Error).message.split("\n")[0]}`); }
   if (opts.strictNetwork) add(`network label "${run.network}" matches its chain id`, EXPECTED_CHAIN_ID[run.network] === run.chainId, `expected ${EXPECTED_CHAIN_ID[run.network]}, evidence says ${run.chainId}`);
+  if (run.unpaid?.length) add("currencies declared unpaid in this run", true, run.unpaid.map((u) => `${u.currency} (${u.state}): ${u.note.slice(0, 160)}`).join("; "), "info");
   if (run.network === "celo") add("a mainnet run declares the attribution tag", !!run.tag, run.tag ? `tag ${run.tag}` : "no tag in the evidence: nothing says this activity is meant to be counted");
 
   // receipts, once per tx; one transaction serves exactly one step (a hash reused under two labels is a substitution)
@@ -124,7 +137,22 @@ export async function verifyRun(client: ProofClient, run: RunEvidence, opts: { t
         const b = await client.getBlock({ blockNumber: last });
         add("evidence date is not before its last transaction", Number.isFinite(stamped) && stamped / 1000 >= Number(b.timestamp), `evidence ${run.date}; last transaction mined at ${new Date(Number(b.timestamp) * 1000).toISOString()}`);
       } catch (e) { add("evidence date is not before its last transaction", false, `cannot read block ${last}: ${(e as Error).message.split("\n")[0]}`); }
+      // a transaction in a block that can still be reorganised away is not evidence yet
+      if (opts.finalizedBlock) {
+        try {
+          const fin = await opts.finalizedBlock();
+          add("every transaction is in a finalized block", last <= fin, `last transaction in block ${last}, finalized block ${fin}`);
+        } catch (e) { add("every transaction is in a finalized block", false, `cannot read the finalized block: ${(e as Error).message.split("\n")[0]}`); }
+      }
     }
+  }
+
+  // the address pin says which contract; the code check says it is OUR contract (a lookalike router at a published-looking address fails here)
+  if (opts.routerCode) {
+    try {
+      const code = await opts.routerCode.get(router);
+      add("router code is the compiled PayoutRouter", !!code && code !== "0x" && lc(code) === lc(opts.routerCode.expected), code && code !== "0x" ? `${(code.length - 2) / 2} bytes on chain, ${(opts.routerCode.expected.length - 2) / 2} compiled` : `no code at ${router}`);
+    } catch (e) { add("router code is the compiled PayoutRouter", false, `cannot read the code at ${router}: ${(e as Error).message.split("\n")[0]}`); }
   }
 
   const routerLogs = (hash: string) => {

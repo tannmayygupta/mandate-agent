@@ -8,10 +8,10 @@ Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 
 
 | | |
 |---|---|
-| **Status** | Built and tested offline; **nothing has run on Celo mainnet yet** (see [what is proven](#what-is-proven-today) and [what is not](#live-on-celo-mainnet)). |
-| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
-| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (141 app tests, 67 contract tests) · `SIM=1 npm start` (labelled simulation) |
-| **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify` (recorded runs re-checked against the chain) · `npm run contracts:mutate` (16 injected bugs, all caught) · per-component status in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
+| **Status** | Built and tested offline; run with test funds on Celo Sepolia ([what ran](#on-celo-sepolia-test-funds)); **nothing has run on Celo mainnet yet** ([what is not](#live-on-celo-mainnet)). |
+| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
+| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (143 app tests, 69 contract tests) · `SIM=1 npm start` (labelled simulation) |
+| **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify -- --network celo-sepolia` (the recorded Sepolia run re-checked against the chain) · `npm run check:evidence` (every cited hash exists) · `npm run contracts:mutate` (16 injected bugs, all caught) |
 
 ## In 30 seconds
 - The owner's money stays in the owner's Altana wallet. The agent holds a session key that can only call three router methods.
@@ -21,23 +21,37 @@ Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 
 - Every refusal names the layer that refused ([five refusals](docs/TRACKS.md)). Every step is persisted and idempotent.
 
 ## What is proven today
-Labels: **TEST** = a command and a count that runs offline. **NOT RUN** = built and tested against fakes or a local chain, never run on the real network.
+Labels: **TEST** = a command and a count that runs offline. **TESTNET** = ran on Celo Sepolia with test funds, hash on file. **NOT RUN** = built and tested against fakes or a local chain, never run on the real network.
 
 | Area | Status | Check |
 |---|---|---|
-| Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (67 contract tests, including a hostile re-entrant token) |
+| Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (69 contract tests, including a hostile re-entrant token) |
 | Policy model equals the contract; tests can fail | TEST | differential fuzz (3 seeds x 1,500 operations); `npm run contracts:mutate`: 16 of 16 mutants caught |
-| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (141 app tests) |
-| Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, the ERC-20 transfers of every swap and return, release = sold + change, bought = returned = paid + dust, pinned router/desk/tokens, chain id, tag; fails on forgery | TEST | 30 verifier tests; `npm run verify` (no recorded run exists yet) |
+| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (143 app tests) |
+| Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, the ERC-20 transfers of every swap and return, release = sold + change, bought = returned = paid + dust, pinned router/desk/tokens, router code equals the artifact, finality, chain id, tag; fails on forgery | TEST; PASS on the Sepolia run | `test/contracts/engine.chain.test.ts`; `npm run verify -- --network celo-sepolia` |
 | x402: real buyer, real facilitator code, USDT-shaped token, exact mainnet parameters, settled on a local chain; replays refused | TEST, NOT RUN on `api.x402.celo.org` | `test/contracts/x402.chain.test.ts` |
 | Self Agent ID on the wire: the SDK's own signer; raw body, path, replay, freshness; one limit per person | TEST, NOT RUN against a real registration | `test/self.test.ts`, `test/gateway.test.ts` |
-| ERC-8004: register, id read from the event, honest file, re-check from chain | TEST on a local registry, NOT RUN on Celo | `test/contracts/identity.test.ts`, `npm run verify:identity` |
-| Altana adapter: least-authority permissions, caps, grant, revoke, no key material persisted | TEST with a stub client, NOT RUN on the relay | `test/altana.test.ts` |
+| ERC-8004: register, id read from the event, honest file, re-check from chain | TEST on a local registry; TESTNET agent 1246; NOT RUN on mainnet | `test/contracts/identity.test.ts`, `npm run verify:identity` |
+| Altana adapter: least-authority permissions, caps, grant, revoke, no key material persisted | TEST with a stub client; TESTNET on the Sepolia relay; NOT RUN on mainnet | `test/altana.test.ts`, `npm run sepolia:e2e` |
 | Textile client: no `includeAttribution`, proof of control, error classes, a venue response naming any contract but the pinned reactor (or more than offered) refused | TEST with a stub network, NOT RUN on mainnet; the real keyless preview parses (`npm run textile:wire`), a firm quote needs a funded wallet | `test/textile.test.ts` |
 | Agent Vault: optional intake (sign in through tokens) and a guarded x402 payer | TEST with fakes, NOT RUN with the real package | `test/agentvault.test.ts` |
 | Startup guards: every problem at once, mainnet needs `ALLOW_MAINNET=1`, no secret printed | TEST | `test/startup.test.ts` |
 | **Mainnet rehearsal with no funds:** the whole flow on a local fork of Celo mainnet against the real USDT, cNGN, IDRX and wBRL contracts (the swap is a stand-in) | TEST (5 fork tests; nothing sent to mainnet) | `npm run test:fork` |
 | **Real-chain read checks:** every hard-coded address, decimal and the USDT x402 domain match mainnet; the real Altana relay accepts our session grant and revoke, and quotes the one-time setup at about 20 CELO (about $1.10) | CHAIN reads, nothing sent | `npm run check:chain`, `npm run altana:quote` |
+
+## On Celo Sepolia (test funds)
+As of 2026-12-06, TESTNET: test CELO and test tokens, on a network that counts for no hackathon gate. Every hash is in [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md).
+
+| What ran | Result |
+|---|---|
+| Router deployed (`0x46cabb0713d316b0d12e9d865be3b41b0acd1de9`), on-chain code equals the artifact | done |
+| Owner's Altana account set up and a session key granted through the real relay | done |
+| A payroll in three currencies through the relay (the conversion is a test-only mock venue: Textile has no testnet) | NGN and IDR paid; **BRL converted and returned, not paid** (the relay refused the batch in its own simulation, cause unknown) |
+| Six out-of-scope attempts by the session key | all six refused by the layer that owns the rule (Altana 2, router 4) |
+| Revoke, then the revoked key tries an allowed call | refused by Altana |
+| ERC-8004 identity | agent 1246 on the official Sepolia registry |
+| Independent verifier on the recorded run | PASS (`npm run verify -- --network celo-sepolia`) |
+| x402 paid quote against the hosted Sepolia facilitator | 402 correct; settlement refused for want of the facilitator API key; no money moved |
 
 ## Live on Celo mainnet
 **None of this exists yet.** Each row names the command that will produce it.
@@ -49,7 +63,7 @@ Labels: **TEST** = a command and a count that runs offline. **NOT RUN** = built 
 | First tagged transaction (tag `celo_3117013300e2`) | NOT DONE | measured by `LivePort.credited`; `loops project get` |
 | A tagged Textile conversion and a payout to a recipient outside the team | NOT DONE | `npm run owner -- init`, then a run; `npm run evidence -- <planId>`; `npm run verify` |
 | A revoke transaction and the next run refused | NOT DONE | `npm run owner -- revoke` |
-| An x402 settlement through Celo's facilitator | NOT DONE | needs the seller key (`X402_API_KEY`, `X402_PAY_TO`) |
+| An x402 settlement through Celo's facilitator | NOT DONE | needs `X402_API_KEY` (a person creates it at x402.celo.org) and `X402_PAY_TO`; `npm run x402:sepolia` first |
 | A Self Agent ID registration | NOT DONE | `npm run self:register` (a person scans a passport) |
 
 ## The named user and the job
@@ -102,7 +116,8 @@ npm run contracts:build
 npm run typecheck && npm test && npm run test:contracts
 SIM=1 npm start                     # simulation: landing, /mandate, /refusals, /proof, /app (demo token: demo-owner-token)
 npm run preflight                   # read-only live checklist of every real-world blocker
-npm run sepolia:e2e                 # Altana relay + router + engine on Celo Sepolia (free test funds)
+npm run sepolia:e2e                 # Altana relay + router + engine on Celo Sepolia (spends test CELO)
+npm run verify -- --network celo-sepolia   # re-check the recorded Sepolia run against the chain
 npm run deploy:router -- --dry      # mainnet deployment; needs ALLOW_MAINNET=1 and ATTRIBUTION_CODE
 ```
 
@@ -114,7 +129,7 @@ npm run deploy:router -- --dry      # mainnet deployment; needs ALLOW_MAINNET=1 
 | C | repeat runs, a revoke transaction and the refused next run, independent payers |
 | D | docs from evidence, the Loops evaluator clean, submit |
 
-Known open risks: the Altana relay's handling of our tag is documented but unconfirmed on a real transaction; no named customer yet; mainnet funds and the owner wallet are pending.
+Known open risks: on Sepolia the tag sits inside the relayed transaction's input, not at its tail, and the SDK decoder did not report it, so crediting of relayed calls is unconfirmed; the relay refused one payout batch for a reason it did not give; Altana's spend cap on tokens the router pulls is unmeasured; no named customer yet; mainnet funds and the owner wallet are pending.
 
 ## License
 MIT

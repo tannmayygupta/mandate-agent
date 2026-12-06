@@ -81,9 +81,16 @@ try {
 } catch (e) { add({ name: "Altana relay reachable", ok: false, detail: (e as Error).message }); }
 
 // 8. Celo Sepolia end-to-end evidence (answers the tag/relay/limits questions for free)
-if (testOwner) {
-  try { const b = await timeout(test.getBalance({ address: testOwner })); add({ name: "Sepolia test owner funded", ok: b >= 1_000_000_000_000_000_000n, detail: `${testOwner}: ${formatEther(b)} CELO (need >= 1: the Altana registration quotes about 0.39 on Sepolia, plus desk funding and gas)`, action: "https://faucet.celo.org/celo-sepolia: paste the address (no wallet connection needed), 1 CELO per request, 4 a day; sign in with GitHub for 3 CELO per request" }); }
-  catch (e) { add({ name: "Sepolia test owner funded", ok: false, detail: (e as Error).message }); }
+const sepoliaOwner = addrOf("SEPOLIA_OWNER_PRIVATE_KEY");
+if (sepoliaOwner || testOwner) {
+  const held = [...new Set([sepoliaOwner, testOwner].filter((a): a is Address => !!a))];
+  try {
+    const bals = await Promise.all(held.map((a) => timeout(test.getBalance({ address: a }))));
+    const total = bals.reduce((s, b) => s + b, 0n);
+    add({ name: "Sepolia test CELO for another run", ok: total >= 2_000_000_000_000_000_000n,
+      detail: `${held.map((a, i) => `${a}: ${formatEther(bals[i])}`).join(", ")} CELO (a fresh run needs about 2: on 2026-12-06 the relay quoted about 0.73 for the account registration, each later relayed call cost up to about 0.35 judging by balance changes, and the relay wants about 1.67x the quote on hand)`,
+      action: `https://faucet.celo.org/celo-sepolia: paste ${testOwner ?? sepoliaOwner} (no wallet connection needed), 1 CELO per request, 4 a day; sign in with GitHub for 3 CELO per request. Never send CELO from the provisioned Altana owner with a plain transfer` });
+  } catch (e) { add({ name: "Sepolia test CELO for another run", ok: false, detail: (e as Error).message }); }
 }
 add({ name: "Sepolia end-to-end evidence recorded", ok: existsSync("evidence") && (require_fs_has("evidence", "sepolia-e2e")), detail: existsSync("evidence") ? "see evidence/" : "never run", action: "npm run sepolia:e2e (free)" });
 function require_fs_has(dir: string, prefix: string) { try { return (execSync(process.platform === "win32" ? `dir /b ${dir}` : `ls ${dir}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().includes(prefix)); } catch { return false; } }

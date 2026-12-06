@@ -3,14 +3,13 @@
 // lost or left on the desk), crash/resume at each step, idempotency, and the session-key allowlist.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodeFunctionData, getAddress, type Address } from "viem";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
 process.env.RETRY_BASE_MS = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-engine-"));
+process.env.DATA_DIR = tempDataDir("mandate-engine-");
 
 const cfg = await import("../src/kit/config.js");
 const { db } = await import("../src/kit/store.js");
@@ -335,6 +334,27 @@ describe("failure handling: money is never lost and never left on the desk", () 
     assert.equal(r.state, "done");
     assert.ok(r.items.every((i) => i.status === "paid"));
     assert.equal(port.log.filter((l) => l.kind === "desk-swap").length, 1, "converted once");
+  });
+  test("the relay rejects the payout before it reaches the router (fees): reported as a relay failure, not a router refusal; a re-run pays", async () => {
+    const { port, mandate } = fixture();
+    const plan = await propose(port, mandate, "Ada,100");
+    const orig = port.ownerExec.bind(port);
+    let fail = true;
+    port.ownerExec = async (calls, label) => {
+      if (fail && label.startsWith("pay")) throw new PortError("Quote has asset deficits and is expected to fail. Add funds and try again.", "relay");
+      return orig(calls, label);
+    };
+    let r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "attention");
+    assert.equal(r.groups[0].state, "returned");
+    assert.doesNotMatch(r.groups[0].attention!, /refused by the router/);
+    assert.match(r.groups[0].attention!, /router was never reached .*asset deficits/);
+    assert.ok(r.items.every((i) => i.status === "planned"), "nobody was refused: the payout was never submitted to the router");
+    assert.ok(port.get(NGN, OWNER) > 0n, "the converted funds are with the owner");
+    fail = false;
+    r = await executePlan(port, mandate, plan.id);
+    assert.equal(r.state, "done");
+    assert.equal(port.get(NGN, A(10)), BigInt(r.items[0].paidLocal!));
   });
   test("the relay loses the receipt although the release LANDED: the engine detects it on chain and does not release twice", async () => {
     const { port, mandate } = fixture();

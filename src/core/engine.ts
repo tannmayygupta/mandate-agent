@@ -198,10 +198,15 @@ async function runGroup(port: Port, plan: Plan, g: GroupRun, slippageBps: number
       g.state = "paid"; saveNow();
       decide({ kind: "payout", pair: `${local.symbol}`, reason: `paid ${live.length} payee(s) in ${local.symbol} through the router`, tx: g.payTx });
     } catch (e) {
-      // the converted funds are safe in the owner's wallet; nothing was paid (the batch is atomic)
-      g.attention = `payout refused by the router: ${explain(e)}. The converted ${local.symbol} is safe in the owner's wallet`;
-      for (const x of live) { x.it.status = "refused"; x.it.note = g.attention; }
-      decide({ kind: "refused", pair: `${local.symbol}`, reason: g.attention }); saveNow();
+      // the converted funds are safe in the owner's wallet; nothing was paid (the batch is atomic). Only a router revert is a refusal:
+      // anything else (relay fees, a rejected quote, an RPC error) is reported as such, and a re-run retries the batch under the same references
+      const why = explain(e);
+      const byRouter = ROUTER_ERRORS.some((n) => why.startsWith(n));
+      g.attention = byRouter
+        ? `payout refused by the router: ${why}. The converted ${local.symbol} is safe in the owner's wallet`
+        : `payout not sent, the router was never reached (${why}). The converted ${local.symbol} is safe in the owner's wallet; running the plan again retries the batch under the same one-time references`;
+      for (const x of live) { x.it.status = byRouter ? "refused" : "planned"; x.it.note = g.attention; }
+      decide({ kind: byRouter ? "refused" : "attention", pair: `${local.symbol}`, reason: g.attention }); saveNow();
     }
   }
 }

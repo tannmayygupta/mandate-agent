@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// Test-only tokens. NOT deployed anywhere.
+/// Test-only tokens. Deployed only on Celo Sepolia, by scripts/sepolia-e2e.ts (never on mainnet).
 
 /// Standard ERC-20 behaviour (returns bool).
+/// `symbol` is required: the Altana relay reports token movements with their symbol, and the SDK rejects a quote whose
+/// movement has none (every session call that moved this token failed on Celo Sepolia before it existed).
 contract MockERC20 {
     string public name;
+    string public symbol;
     uint8 public immutable decimals;
     mapping(address => uint256) public balanceOf;
     mapping(address => mapping(address => uint256)) public allowance;
@@ -16,6 +19,7 @@ contract MockERC20 {
 
     constructor(string memory n, uint8 d) {
         name = n;
+        symbol = n;
         decimals = d;
     }
 

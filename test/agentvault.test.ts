@@ -2,14 +2,12 @@
 // that follow the documented SDK/HTTP surface. NOT run against the real service (needs the owner's Agent Vault account and package).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, type Address } from "viem";
+import { tempDataDir } from "./tempDir.js";
 
 process.env.SIM = "1";
 process.env.RETRY_BASE_MS = "1";
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-av-"));
+process.env.DATA_DIR = tempDataDir("mandate-av-");
 
 const { db } = await import("../src/kit/store.js");
 const { SimPort } = await import("../src/core/simPort.js");

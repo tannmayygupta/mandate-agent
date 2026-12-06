@@ -28,9 +28,12 @@ export interface X402Config {
   facilitator: Facilitator;
 }
 
-export function realFacilitator(apiKey: string, net: X402Net): Facilitator {
+/** the hosted Celo facilitator; the key is optional (the Celo Sepolia facilitator answers without one) */
+export function realFacilitator(apiKey: string | undefined, net: X402Net): Facilitator {
+  const url = X402_ASSETS[net].facilitatorUrl;
+  if (!apiKey) return new HTTPFacilitatorClient({ url });
   const h = { "X-API-Key": apiKey };
-  return new HTTPFacilitatorClient({ url: X402_ASSETS[net].facilitatorUrl, createAuthHeaders: async () => ({ verify: h, settle: h, supported: h }) });
+  return new HTTPFacilitatorClient({ url, createAuthHeaders: async () => ({ verify: h, settle: h, supported: h }) });
 }
 
 /** the 402 requirements for one GET route. Never use a bare "$0.01" price on Celo: it silently resolves to USDC. */

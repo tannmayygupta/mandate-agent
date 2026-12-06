@@ -4,14 +4,17 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createPublicClient, http, type Hex } from "viem";
 import { celo, celoSepolia } from "viem/chains";
-import { findHashes } from "../src/core/docsCheck.js";
+import { findHashes, findTxHashesInJson } from "../src/core/docsCheck.js";
 
 const files: string[] = ["README.md", "llms.txt"].filter(existsSync);
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(md|txt|json)$/.test(f)) files.push(p); } };
 for (const d of ["docs", "evidence"]) if (existsSync(d)) walk(d);
 
 const cited = new Map<string, string[]>();
-for (const f of files) for (const h of findHashes(readFileSync(f, "utf8"))) cited.set(h.value, [...(cited.get(h.value) ?? []), `${f}:${h.line}`]);
+for (const f of files) {
+  const text = readFileSync(f, "utf8");
+  for (const h of f.endsWith(".json") ? findTxHashesInJson(text) : findHashes(text)) cited.set(h.value, [...(cited.get(h.value) ?? []), `${f}:${h.line}`]);
+}
 if (!cited.size) { console.log("no transaction hashes are cited in the README, docs or evidence: nothing to check"); process.exit(0); }
 
 const clients = [["celo", createPublicClient({ chain: celo, transport: http(process.env.CELO_RPC_URL ?? "https://forno.celo.org") })], ["celo-sepolia", createPublicClient({ chain: celoSepolia, transport: http(process.env.SEPOLIA_RPC_URL ?? "https://forno.celo-sepolia.celo-testnet.org") })]] as const;

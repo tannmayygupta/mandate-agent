@@ -43,23 +43,23 @@ Every simulated page says it is simulated. Do not present the simulation as a ma
 | Public GitHub repo, resolves | done (`tannmayygupta/mandate-agent`, HTTP 200) |
 | Project registered on Loops | reported by the owner as done; no AskBots issues appeared on the repo, so confirm on the Loops page |
 | Attribution tag in every counted transaction | tag set and valid; no counted transaction yet |
-| ERC-8004 registration | not done (needs gas) |
+| ERC-8004 registration | mainnet: not done (needs gas); Celo Sepolia: agent 1246 (testnet, does not count) |
 | Real mainnet run, with hashes in `docs/CLAIMS.md` | not done |
 | Named user in `docs/users.md` | not done |
 | Public URL | not done |
 | `loops evaluate` on the final code | run for Corridors on commit `22cd650`: it prints a review prompt and does not score; no change since matters for the verdict |
-| Numbers consistent | `npm run check:numbers` passes (141 app, 67 contract) |
+| Numbers consistent | `npm run check:numbers` passes (143 app, 69 contract) |
 | Follow @Celo and @CeloDevs on X | the owner |
 
 ## Submission draft (text to use only once the facts hold)
-> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (141 app and 67 contract tests, 16 of 16 injected contract bugs caught); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
+> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (143 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
 
 Replace the bracket with facts only. If nothing has run on mainnet, say so in that sentence.
 
 ## Priorities for the remaining hours
 1. Funds and a recipient address (the owner): about 25 CELO and 5 USDT; one outside recipient, named with consent.
-2. Sepolia run (free): proves the relay, tag position, session caps and revoke.
+2. Sepolia run: done 2026-12-06 (relay, router, refusals, revoke, identity). Open there: the BRL payout, the session spend-cap measurement (needs about 2 more test CELO), x402 settlement (needs the facilitator key).
 3. One small mainnet run, `npm run verify`, `docs/CLAIMS.md` and `IMPLEMENTATION_STATUS.md` updated from the evidence.
 4. Public URL, Loops project update, submit.
 
-If step 1 does not happen, the honest submission is: complete, tested offline, mainnet-ready with a dry-run deploy estimate, nothing run on a real network.
+If step 1 does not happen, the honest submission is: complete, tested offline, run on Celo Sepolia with test funds, a dry-run mainnet deploy estimate, nothing run on mainnet.

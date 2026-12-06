@@ -33,7 +33,9 @@
         "altana:quote": "tsx scripts/altana-quote.ts",
         "textile:wire": "tsx scripts/textile-wire-check.ts",
         "check:evidence": "tsx scripts/check-evidence.ts",
-        "evidence": "tsx scripts/export-evidence.ts"
+        "evidence": "tsx scripts/export-evidence.ts",
+        "sepolia:send": "tsx scripts/sepolia-send.ts",
+        "x402:sepolia": "tsx scripts/x402-sepolia.ts"
     },
     "dependencies": {
         "@altananetwork/sdk": "1.1.0",

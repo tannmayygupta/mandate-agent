@@ -2,16 +2,14 @@
 // tag: includeAttribution is never sent), the proof-of-control retry, error classification, preview caching. No network.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { getAddress, recoverTypedDataAddress, parseUnits } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { tempDataDir } from "./tempDir.js";
 
 delete process.env.SIM; // the real client path
 const key = generatePrivateKey();
 process.env.AGENT_PRIVATE_KEY = key;
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-textile-"));
+process.env.DATA_DIR = tempDataDir("mandate-textile-");
 process.env.TEXTILE_BASE = "https://textile.test/v2";
 process.env.ATTRIBUTION_CODE = "celo_test00000001"; // a valid format; the suite must not depend on a developer's .env (a clean clone has none)
 delete process.env.TEXTILE_API_KEY;

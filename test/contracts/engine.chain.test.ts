@@ -3,13 +3,12 @@
 // Mock ERC-20s are placed at the real Celo token addresses; a mock venue stands in for Textile.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodeFunctionData, encodeFunctionData, getAddress, type Address, type Hex } from "viem";
 import { network } from "hardhat";
+import { tempDataDir } from "../tempDir.js";
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-chain-"));
+process.env.DATA_DIR = tempDataDir("mandate-chain-");
 process.env.RETRY_BASE_MS = "1";
 
 const cfg = await import("../../src/kit/config.js");
@@ -455,6 +454,34 @@ describe("chain proof: the conversion is checked from token transfers, not from 
     const fakeTokenEv = JSON.parse(JSON.stringify(ev)) as RunEvidence; fakeTokenEv.payouts[0].token = P(77);
     v = await verifyRun(proofClient, fakeTokenEv, { tagOf: allTagged, pins });
     assert.ok(failing(v).includes("every token in the evidence is a published stablecoin"));
+  });
+
+  it("the router's on-chain code must be the compiled PayoutRouter: different code at the pinned address, or no code, is caught", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    const { loadArtifact } = await import("../../src/live/artifacts.js");
+    const routerCode = { expected: loadArtifact("PayoutRouter.sol", "PayoutRouter").deployedBytecode, get: (address: Address) => pub.getCode({ address }) };
+    const pins = { router: w.router.address };
+    assert.deepEqual(failing(await verifyRun(proofClient, ev, { tagOf: allTagged, pins, routerCode })), [], "the honest run passes the code check");
+    // the address pin alone cannot see this: same address, different contract
+    const venueCode = await pub.getCode({ address: w.textile.address });
+    await networkHelpers.setCode(w.router.address, venueCode!);
+    let v = await verifyRun(proofClient, ev, { tagOf: allTagged, pins, routerCode });
+    assert.ok(!failing(v).includes("router is the published PayoutRouter"), "the address pin still matches");
+    assert.ok(failing(v).includes("router code is the compiled PayoutRouter"));
+    v = await verifyRun(proofClient, ev, { tagOf: allTagged, routerCode: { ...routerCode, get: async () => undefined } });
+    assert.ok(failing(v).includes("router code is the compiled PayoutRouter"));
+    v = await verifyRun(proofClient, ev, { tagOf: allTagged, routerCode: { ...routerCode, get: async () => { throw new Error("rpc down"); } } });
+    assert.ok(failing(v).includes("router code is the compiled PayoutRouter"), "an unreadable code check fails, it is not skipped");
+  });
+
+  it("a transaction in a block that is not yet finalized is caught; an unreadable finalized block fails rather than passes", async () => {
+    const w = await world(); const { ev } = await runWith(w, "Ada,100");
+    const head = await pub.getBlockNumber();
+    assert.deepEqual(failing(await verifyRun(proofClient, ev, { tagOf: allTagged, finalizedBlock: async () => head })), [], "all transactions at or below the finalized block pass");
+    let v = await verifyRun(proofClient, ev, { tagOf: allTagged, finalizedBlock: async () => head - 1n });
+    assert.ok(failing(v).includes("every transaction is in a finalized block"));
+    v = await verifyRun(proofClient, ev, { tagOf: allTagged, finalizedBlock: async () => { throw new Error("rpc down"); } });
+    assert.ok(failing(v).includes("every transaction is in a finalized block"));
   });
 
   it("empty evidence, a payout declared twice behind one payment, and a payout with no transaction are all caught without crashing the verifier", async () => {

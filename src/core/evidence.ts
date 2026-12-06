@@ -53,9 +53,10 @@ export function buildRunEvidence(a: EvidenceInput): RunEvidence {
       txs.push({ label: `pay ${g.currency}`, step: "pay", hash: g.payTx as Hex, via: "altana", group, ...(local && total > 0n ? { moves: [{ role: "pay" as const, token: getAddress(local), from: owner, amount: total.toString() }] } : {}) });
     }
   }
+  const unpaid = a.plan.groups.filter((g) => g.state !== "paid").map((g) => ({ currency: g.currency, state: g.state, note: (g.attention ?? g.error ?? "").slice(0, 400) }));
   return {
     version: 1, runId: a.plan.id, date: a.date ?? new Date().toISOString(), network: a.network, chainId: a.chainId,
     router: getAddress(a.router), owner: getAddress(a.mandate.ownerWallet), desk: getAddress(a.desk), ...(a.tag ? { tag: a.tag } : {}),
-    fromBlock: a.fromBlock, txs, payouts,
+    fromBlock: a.fromBlock, txs, payouts, ...(unpaid.length ? { unpaid } : {}),
   };
 }
