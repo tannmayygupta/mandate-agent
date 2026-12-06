@@ -41,7 +41,7 @@ Every simulated page says it is simulated. Do not present the simulation as a ma
 | Item | State |
 |---|---|
 | Public GitHub repo, resolves | done (`tannmayygupta/mandate-agent`, HTTP 200) |
-| Project registered on Loops | reported by the owner as done; no AskBots issues appeared on the repo, so confirm on the Loops page |
+| Project registered on Loops | **NO.** `npx loopshouse project get --event agents-open-for-business` on 2026-12-06 returned `exists: false`, `project: null` (only the attribution tag and the agent wallet are enrolled). That also explains why no AskBots review issue ever appeared on the repo |
 | Attribution tag in every counted transaction | tag set and valid; no counted transaction yet |
 | ERC-8004 registration | mainnet: not done (needs gas); Celo Sepolia: agent 1246 (testnet, does not count) |
 | Real mainnet run, with hashes in `docs/CLAIMS.md` | not done |
@@ -50,6 +50,28 @@ Every simulated page says it is simulated. Do not present the simulation as a ma
 | `loops evaluate` on the final code | run for Corridors on commit `22cd650`: it prints a review prompt and does not score; no change since matters for the verdict |
 | Numbers consistent | `npm run check:numbers` passes (150 app, 69 contract) |
 | Follow @Celo and @CeloDevs on X | the owner |
+
+## Loops submission fields (read from `loops project fields`, 2026-12-06)
+Creating the project publishes under the owner's account, so it has not been created. These are the fields the event requires and where we stand:
+| Field | Required | Have it |
+|---|---|---|
+| Project name | yes | "Mandate" |
+| Tagline | yes | draft: "Payroll an AI can run but cannot misdirect." |
+| Description | yes | draft below |
+| Repository URL | yes | `https://github.com/tannmayygupta/mandate-agent` (resolves) |
+| Agent wallet | yes | `0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E` (already enrolled with the tag) |
+| Attribution tag | yes | `celo_3117013300e2` |
+| Logo | yes | **missing** |
+| Walkthrough video URL | yes | **missing** |
+| At least one screenshot | yes | **missing** (a screenshot of `/testnet` or `/refusals` is honest and available) |
+| Demo URL | yes | **missing**: needs a deployed host (`docs/DEPLOY.md`) |
+| Team contacts, X handles, "follow @Celo and @CeloDevs" | yes | **owner** |
+| Payout wallet on Celo | yes | **owner** (prizes are paid there) |
+| **ERC-8004 agent ID** | yes, "required in every track" | **missing on mainnet**: agent 1246 is on Celo Sepolia, and the rules say Celo mainnet only. Needs a mainnet registration (gas) |
+| Named user | yes | **missing** |
+| Altana and Corridors track details | optional text | the Altana track asks for the session limits and a revoke hash: the Sepolia revoke exists but is testnet; the Corridors track asks for sample Textile conversion hashes: none exist |
+
+Treat the missing required fields as blockers: an entry that cannot complete these will not be scored. The two that need money or a person are the mainnet ERC-8004 id and the named user.
 
 ## Submission draft (text to use only once the facts hold)
 > **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (150 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
