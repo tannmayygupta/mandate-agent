@@ -1,0 +1,93 @@
+{
+  "startedAt": "2026-12-06T15:05:53.612Z",
+  "network": "celo-sepolia",
+  "actors": {
+    "owner": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146",
+    "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+    "sessionKey": "0x69d1d9A5C6550963f926065B049894f3d0cC5F75",
+    "router": "0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9"
+  },
+  "steps": [
+    {
+      "name": "fund desk with 0.3 CELO (owner is still a plain EOA here)",
+      "ok": true,
+      "detail": "0x9e5f62e8f7a2608e7b9c26213fadb64eed11d03156367b0aa4daaaab53f070d7"
+    },
+    {
+      "name": "deploy PayoutRouter",
+      "ok": true,
+      "detail": {
+        "address": "0x46cabb0713d316b0d12e9d865be3b41b0acd1de9",
+        "hash": "0xa87f296becbcde5f1e027fb570f2c0328866cdb5d987b26c4f6d99d64dacf731",
+        "block": 43285574
+      }
+    },
+    {
+      "name": "deploy mock USDT",
+      "ok": true,
+      "detail": {
+        "address": "0x87b0f5ab3597ccbb1f40e5f89e69766162470231",
+        "hash": "0x1fd9707f1466db675217020f46d6bb67c4599895674f2c4a161006b9e7e2cc39"
+      }
+    },
+    {
+      "name": "deploy mock cNGN",
+      "ok": true,
+      "detail": {
+        "address": "0x6bacb02fd85ae6680b7f25c8cd32400ea5927399",
+        "hash": "0xaa5654e4a6fffe9da1dcb748000feb4a88b5f40524f17150dd7bd3ab515d7ada"
+      }
+    },
+    {
+      "name": "deploy mock IDRX",
+      "ok": true,
+      "detail": {
+        "address": "0xa7c4b3f0c76ceb4edba48a3eccdc4c586c8a325a",
+        "hash": "0x96cbbf36dbc83cea0ec7f0ffc2094f42b802e06fa6531f7aa0279ce76060ac3d"
+      }
+    },
+    {
+      "name": "deploy mock wBRL",
+      "ok": true,
+      "detail": {
+        "address": "0xa7e711d9c57e71fffaf112a7d405fce807f65eb9",
+        "hash": "0xa8c6a403e602ed82f8d804c0c1b5dbce44fdc677411ccb4a29f0202fd255a399"
+      }
+    },
+    {
+      "name": "deploy mock venue",
+      "ok": true,
+      "detail": {
+        "address": "0x6de568e075826ecf8147ead0c95bd26dfc4f22f0",
+        "hash": "0x7d7139c697124351463a1caa494a8b833aa9a0eea9a89da468af63f7adda8912"
+      }
+    },
+    {
+      "name": "stock venue with 0x6bacb02fd85ae6680b7f25c8cd32400ea5927399",
+      "ok": true,
+      "detail": "0xe2ff3dbeac254abec010486626ca0dd0570977b33f0b76e3b257114e57efa283"
+    },
+    {
+      "name": "stock venue with 0xa7c4b3f0c76ceb4edba48a3eccdc4c586c8a325a",
+      "ok": true,
+      "detail": "0x3829ac71bcc2557c2dd0dafc535efda28a7a7ed37d2b687f9898b339feb17be8"
+    },
+    {
+      "name": "stock venue with 0xa7e711d9c57e71fffaf112a7d405fce807f65eb9",
+      "ok": true,
+      "detail": "0xcde1f7c454e6ad37c508252b78bb45b302b5b5e8fa198a4b4fb6841d22e13a6b"
+    },
+    {
+      "name": "mint $1000 mock USDT to the owner",
+      "ok": true,
+      "detail": "0x1960075e0ab4cc06671abb5962512292846ea0ae263cc2c5fcc60653875b97fd"
+    },
+    {
+      "name": "owner setup (admin-signed): configure, payees, limits, approvals",
+      "ok": false,
+      "detail": "Invalid auth item nonce, expected 1, got 0. Try again; the debug log has the whole failure."
+    }
+  ],
+  "findings": {},
+  "finishedAt": "2026-12-06T15:06:40.012Z"
+}

@@ -1,0 +1,44 @@
+{
+  "network": "celo-sepolia",
+  "chainId": 11142220,
+  "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+  "agentId": "1246",
+  "owner": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+  "registerTx": "0x8fb3726dce7f0dd4c1aacbb93a9233bed4e43cc0811419e18afb31d3ac7623ef",
+  "registerBlock": 43287016,
+  "setUriTx": "0x5b143baa58271a01d573a87b1026480721239263bddd8b2c6a53b44e4db9d299",
+  "checkedAt": "2026-12-06T15:30:34.483Z",
+  "checks": [
+    {
+      "name": "agent exists in the registry",
+      "ok": true,
+      "detail": "agent 1246 on 0x8004A818BFB912233c491871b3d84c89A494BD9e"
+    },
+    {
+      "name": "owned by the expected wallet",
+      "ok": true,
+      "detail": "owner 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E, expected 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E"
+    },
+    {
+      "name": "registration file is readable",
+      "ok": true,
+      "detail": "data: URI"
+    },
+    {
+      "name": "the file names this agent id",
+      "ok": true,
+      "detail": "file says 1246"
+    },
+    {
+      "name": "the file names this registry and chain",
+      "ok": true,
+      "detail": "eip155:11142220:0x8004A818BFB912233c491871b3d84c89A494BD9e"
+    },
+    {
+      "name": "x402Support matches the services listed",
+      "ok": true,
+      "detail": "x402Support=false"
+    }
+  ],
+  "explorer": "https://celo-sepolia.blockscout.com/tx/0x8fb3726dce7f0dd4c1aacbb93a9233bed4e43cc0811419e18afb31d3ac7623ef"
+}

@@ -1,0 +1,266 @@
+{
+  "startedAt": "2026-12-06T15:10:18.062Z",
+  "network": "celo-sepolia",
+  "actors": {
+    "owner": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+    "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+    "sessionKey": "0x69d1d9A5C6550963f926065B049894f3d0cC5F75",
+    "funder": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146",
+    "router": "0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9"
+  },
+  "steps": [
+    {
+      "name": "mint $1000 mock USDT to the owner",
+      "ok": true,
+      "detail": "0x3ddec5a3a9bb5554799abff1e8e226e64f273ecaca259fa233fdfeedced598bb"
+    },
+    {
+      "name": "owner setup (admin-signed): configure, payees, limits, approvals",
+      "ok": true,
+      "detail": {
+        "status": "CONFIRMED",
+        "tx": "0x8124b3c4f91fb46a2f891723495fe597f27bf516221166e1a93512a2e86a5084",
+        "calls": 10,
+        "feeToken": "0x0000000000000000000000000000000000000000"
+      }
+    },
+    {
+      "name": "grant the agent session (allowlist: release/pay/payBatch only; spend caps; 2h expiry)",
+      "ok": true,
+      "detail": {
+        "status": "granted",
+        "tx": "0xe9a6b327a5faeec59ce10a47f8abf58a856fda754572a6e242c48fffe066fb7f",
+        "legs": [
+          {
+            "kind": "account",
+            "status": "CONFIRMED",
+            "tx": "0xe9a6b327a5faeec59ce10a47f8abf58a856fda754572a6e242c48fffe066fb7f"
+          },
+          {
+            "kind": "registry",
+            "status": "CONFIRMED",
+            "tx": "0xe9a6b327a5faeec59ce10a47f8abf58a856fda754572a6e242c48fffe066fb7f"
+          }
+        ]
+      }
+    },
+    {
+      "name": "build + approve a payroll plan",
+      "ok": true,
+      "detail": {
+        "id": "plan_mxbzayku_6xp3",
+        "mandateId": "sepolia_1796569828",
+        "createdAt": 1796569853070,
+        "state": "attention",
+        "items": [
+          {
+            "payeeId": "amina",
+            "payeeAddress": "0x540A1C7d0037e9feE7D57A4eD7040B52B301Caa8",
+            "currency": "NGN",
+            "usd6": "30000000",
+            "status": "planned",
+            "ref": "0x1f107fd333c0af8ea53412291d95ad8626d27997ced45597093c1106f34486e2",
+            "estLocal": "44968500000"
+          },
+          {
+            "payeeId": "budi",
+            "payeeAddress": "0xE9cFe28147f8D3C62b7ef867a642540DB385C189",
+            "currency": "IDR",
+            "usd6": "25000000",
+            "status": "planned",
+            "ref": "0xc7a4331ad3732d8d5d4bd12c013b18b7c434fb19a1ff03cf548d974cd3362ecc",
+            "estLocal": "39972000"
+          },
+          {
+            "payeeId": "carla",
+            "payeeAddress": "0xf5f020A27899fb12F2d094174EbFE7A913559589",
+            "currency": "BRL",
+            "usd6": "20000000",
+            "status": "planned",
+            "ref": "0x336a571535c0014029c8831b862c4049468bd1d89c6e77e95bbda4d5d4d67d28",
+            "estLocal": "111921600000000000000"
+          }
+        ],
+        "groups": [
+          {
+            "currency": "NGN",
+            "state": "pending",
+            "usd6": "30000000",
+            "itemIdx": [
+              0
+            ],
+            "releaseRef": "0xc89962d3bec80dc455f73db6888f3469b0e17cadb838c226b5631b8178049ea6",
+            "rate": 1498.95,
+            "attention": "release outcome unknown (release NGN: Validation failed with 2 errors:. Try again; the debug log has the whole failure.). Nothing is assumed: running the plan again reads the chain first, and the router's one-time reference makes a retry safe"
+          },
+          {
+            "currency": "IDR",
+            "state": "pending",
+            "usd6": "25000000",
+            "itemIdx": [
+              1
+            ],
+            "releaseRef": "0x11e0cda91c9e1c36fc662df5a7d9b7478c2e3c79b884624e9fdda525e46b3d45",
+            "rate": 15988.8,
+            "attention": "release outcome unknown (release IDR: Validation failed with 2 errors:. Try again; the debug log has the whole failure.). Nothing is assumed: running the plan again reads the chain first, and the router's one-time reference makes a retry safe"
+          },
+          {
+            "currency": "BRL",
+            "state": "pending",
+            "usd6": "20000000",
+            "itemIdx": [
+              2
+            ],
+            "releaseRef": "0x694648ca81d00c4f9650d291e81b5781ee1c755edf8c5263880c3444db10caa0",
+            "rate": 5.59608,
+            "attention": "release outcome unknown (release BRL: Validation failed with 2 errors:. Try again; the debug log has the whole failure.). Nothing is assumed: running the plan again reads the chain first, and the router's one-time reference makes a retry safe"
+          }
+        ],
+        "totalUsd6": "75000000",
+        "source": "text"
+      }
+    },
+    {
+      "name": "execute the payroll (3 currencies; release, swap, return, pay)",
+      "ok": false,
+      "detail": "plan finished as attention: ["
+    },
+    {
+      "name": "CONTROL: grant a naive payroll session (USDT.transfer allowlisted, $20/day cap, no router)",
+      "ok": true,
+      "detail": {
+        "status": "granted",
+        "tx": "0x68b419efbe3373aa8aa220c451ef2834b0c6a21ed355a54463a183cdb5ced56b",
+        "session": {
+          "walletAddress": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "signer": {
+            "type": "privateKey",
+            "address": "0xb3A74405a0A7955C46b7Bc0845f764400bC01f24",
+            "publicKey": "0x04c82a8f8a5ab278f6d0c74216c31ff2ee37ce2d619cc69e9ad1bc627f2798d766ebde61f063a8c57beecfac3a4477fce5429443c0748002f7f858b1ed2b102eed"
+          },
+          "publicKey": "0x04c82a8f8a5ab278f6d0c74216c31ff2ee37ce2d619cc69e9ad1bc627f2798d766ebde61f063a8c57beecfac3a4477fce5429443c0748002f7f858b1ed2b102eed",
+          "permissions": {
+            "calls": [
+              {
+                "to": "0x87b0f5Ab3597ccBB1f40e5F89E69766162470231",
+                "signature": "transfer(address,uint256)"
+              }
+            ],
+            "spend": [
+              {
+                "limit": "20000000",
+                "period": "day",
+                "token": "0x87b0f5Ab3597ccBB1f40e5F89E69766162470231"
+              },
+              {
+                "limit": "300000000000000000",
+                "period": "day"
+              }
+            ]
+          },
+          "expiry": 1796573428,
+          "keyId": "0x60b146e2f08c17a1abf13f7eb19262218b794e5b019d9b939dbf461ba821b99b",
+          "keyHash": "0xb9b6aada9c8f68a960ff25547d890ba48817d354ff1819e9c9c4c7b742d286ea",
+          "status": "granted",
+          "legs": [
+            {
+              "chainId": 11142220,
+              "kind": "account",
+              "status": "CONFIRMED",
+              "transactionHash": "0x68b419efbe3373aa8aa220c451ef2834b0c6a21ed355a54463a183cdb5ced56b",
+              "blockNumber": "43285899"
+            },
+            {
+              "chainId": 11142220,
+              "kind": "registry",
+              "status": "CONFIRMED",
+              "via": "bundled",
+              "transactionHash": "0x68b419efbe3373aa8aa220c451ef2834b0c6a21ed355a54463a183cdb5ced56b",
+              "blockNumber": "43285899"
+            }
+          ],
+          "cacheSync": {},
+          "registration": {},
+          "transactionHash": "0x68b419efbe3373aa8aa220c451ef2834b0c6a21ed355a54463a183cdb5ced56b"
+        }
+      }
+    },
+    {
+      "name": "session key tries router.setPayee(attacker) (config method, not in the allowlist)",
+      "ok": true,
+      "detail": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+    },
+    {
+      "name": "session key tries token.transfer(attacker) directly (not in THIS session's allowlist)",
+      "ok": true,
+      "detail": "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened."
+    },
+    {
+      "name": "session key tries router.pay to a payee that is NOT on the router allowlist",
+      "ok": true,
+      "detail": "0x525d8c80000000000000000000000000000000000000000000000000000000000000dead. Try again; the debug log has the whole failure."
+    },
+    {
+      "name": "session key tries router.release above the router per-release cap",
+      "ok": true,
+      "detail": "0xf1feff4300000000000000000000000000000000000000000000000000000000060523400000000000000000000000000000000000000000000000000000000005f5e100. Try again; the debug log has the whole failure."
+    },
+    {
+      "name": "session key replays an already-used release reference",
+      "ok": true,
+      "detail": "Validation failed with 2 errors:. Try again; the debug log has the whole failure."
+    },
+    {
+      "name": "owner raises the ROUTER release cap to $1000 (admin) to isolate the Altana cap",
+      "ok": true,
+      "detail": "0x717c12638839ef9ad1f5f9aa9875fafee9e27e3c0fe9230be9c3d84bda382d34"
+    },
+    {
+      "name": "grant session #2 with only a $10 per-day USDT spend cap",
+      "ok": false,
+      "detail": "Quote has asset deficits and is expected to fail. Add funds and try again."
+    }
+  ],
+  "findings": {
+    "setupFeeToken": "0x0000000000000000000000000000000000000000",
+    "planId": "plan_mxbzayku_6xp3",
+    "mandateId": "sepolia_1796569828",
+    "payrollState": "attention",
+    "txs": [],
+    "payees": [
+      {
+        "payee": "amina"
+      },
+      {
+        "payee": "budi"
+      },
+      {
+        "payee": "carla"
+      }
+    ],
+    "deskLeftovers": [
+      {
+        "token": "0x87b0f5Ab3597ccBB1f40e5F89E69766162470231",
+        "bal": "0"
+      },
+      {
+        "token": "0x6baCb02fD85ae6680B7F25C8Cd32400eA5927399",
+        "bal": "0"
+      },
+      {
+        "token": "0xA7C4b3f0C76cEB4edbA48A3eCcdC4c586c8A325A",
+        "bal": "0"
+      },
+      {
+        "token": "0xA7e711D9C57e71fffaf112a7D405Fce807f65Eb9",
+        "bal": "0"
+      }
+    ],
+    "naiveControl": {
+      "outcome": "REFUSED",
+      "why": "Validation failed with 2 errors:. Try again; the debug log has the whole failure.",
+      "meaning": "The naive session was refused; re-read the result before claiming this gap"
+    }
+  },
+  "finishedAt": "2026-12-06T15:12:07.608Z"
+}

@@ -1,0 +1,42 @@
+{
+  "network": "celo-sepolia",
+  "chainId": 11142220,
+  "facilitator": "https://api.x402.sepolia.celo.org",
+  "asset": "0x01C5C0122039549AD1493B8220cABEdD739BC44E",
+  "price": "10000",
+  "payTo": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+  "buyer": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146",
+  "settlementTx": "",
+  "settlementBlock": null,
+  "facilitatorSender": null,
+  "checkedAt": "2026-12-06T15:43:32.030Z",
+  "checks": [
+    {
+      "name": "the unpaid request is refused with 402",
+      "ok": true,
+      "detail": "HTTP 402"
+    },
+    {
+      "name": "the 402 names the Celo Sepolia USDC, the price and our PayTo",
+      "ok": true,
+      "detail": "{\"scheme\":\"exact\",\"network\":\"eip155:11142220\",\"amount\":\"10000\",\"asset\":\"0x01C5C0122039549AD1493B8220cABEdD739BC44E\",\"payTo\":\"0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E\",\"maxTimeoutSeconds\":300,\"extra\":{\"name\":\"USDC\",\"version\":\"2\"}}"
+    },
+    {
+      "name": "the paid request is served",
+      "ok": false,
+      "detail": "HTTP 402: {}"
+    },
+    {
+      "name": "the facilitator reports a settlement",
+      "ok": false,
+      "detail": "{\"success\":false,\"errorReason\":\"Facilitator settle failed (401): {\\\"error\\\":\\\"unauthorized\\\",\\\"message\\\":\\\"Missing X-API-Key\\\"}\",\"errorMessage\":\"Facilitator settle failed (401): {\\\"error\\\":\\\"unauthorized\\\",\\\"message\\\":\\\"Missing X-API-Key\\\"}\",\"network\":\"eip155:11142220\",\"transaction\":\"\"}"
+    },
+    {
+      "name": "balances moved by exactly the price",
+      "ok": false,
+      "detail": "buyer -0, PayTo +0"
+    }
+  ],
+  "explorer": null,
+  "note": "the quote's rate comes from a fixed testnet table (Textile has no testnet); the payment path is what this checks"
+}

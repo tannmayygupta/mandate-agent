@@ -1,0 +1,19 @@
+{
+  "startedAt": "2026-12-06T15:08:37.523Z",
+  "network": "celo-sepolia",
+  "actors": {
+    "owner": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146",
+    "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+    "sessionKey": "0x69d1d9A5C6550963f926065B049894f3d0cC5F75",
+    "router": "0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9"
+  },
+  "steps": [
+    {
+      "name": "owner setup (admin-signed): configure, payees, limits, approvals",
+      "ok": false,
+      "detail": "Invalid auth item nonce, expected 1, got 0. Try again; the debug log has the whole failure."
+    }
+  ],
+  "findings": {},
+  "finishedAt": "2026-12-06T15:08:47.641Z"
+}

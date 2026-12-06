@@ -1,0 +1,22 @@
+{
+  "startedAt": "2026-12-06T15:09:51.748Z",
+  "network": "celo-sepolia",
+  "actors": {
+    "owner": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+    "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+    "sessionKey": "0x69d1d9A5C6550963f926065B049894f3d0cC5F75",
+    "funder": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146"
+  },
+  "steps": [
+    {
+      "name": "fund the Altana owner: 2.2988975 CELO from the funder",
+      "ok": true,
+      "detail": {
+        "tx": "0x13839f029c2db1d411ce9c64dbffaebb3bfb537dff0b63210cda9789c43208f1",
+        "block": 43285808
+      }
+    }
+  ],
+  "findings": {},
+  "finishedAt": "2026-12-06T15:09:57.974Z"
+}

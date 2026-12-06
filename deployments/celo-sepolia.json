@@ -1,0 +1,30 @@
+{
+  "router": "0x46cabb0713d316b0d12e9d865be3b41b0acd1de9",
+  "deployBlock": 43285574,
+  "deployTx": "0xa87f296becbcde5f1e027fb570f2c0328866cdb5d987b26c4f6d99d64dacf731",
+  "deployer": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+  "venue": "0x6de568e075826ecf8147ead0c95bd26dfc4f22f0",
+  "retired": [
+    {
+      "usdt": "0x87b0f5ab3597ccbb1f40e5f89e69766162470231",
+      "local": {
+        "NGN": "0x6bacb02fd85ae6680b7f25c8cd32400ea5927399",
+        "IDR": "0xa7c4b3f0c76ceb4edba48a3eccdc4c586c8a325a",
+        "BRL": "0xa7e711d9c57e71fffaf112a7d405fce807f65eb9"
+      },
+      "why": "mock tokens without symbol(): the Altana SDK rejects relay quotes that move them"
+    }
+  ],
+  "tokenDeployments": {
+    "USDT": "0x93a0161e279c045a7a4eb89bfe62727a65a6afeb2bedfc4e873e0cafcc70ddda",
+    "cNGN": "0x2cecdc010f321c98ef10a94d467f830292f942a9984f346e5853a48337a466c8",
+    "IDRX": "0x99ef09a4d13fcec71574354b37ad004f7de35a29c4d23254f53725f2073a6cc6",
+    "wBRL": "0xa252068564626585d1967fa474d1e28fc80fa997593ed62bc71daa06db2c0ea0"
+  },
+  "usdt": "0x01e01faabc8ea6d8d7e90c5c7a273a0964e8b022",
+  "local": {
+    "NGN": "0x9729c72b4f60cbb384cacd7221a5dbb023ff5d33",
+    "IDR": "0xd0e51adfb40855f2e63b880153cd318a5d61b5ce",
+    "BRL": "0xf0176c60311c31e97e9ef1761c9a4a04c255db9c"
+  }
+}

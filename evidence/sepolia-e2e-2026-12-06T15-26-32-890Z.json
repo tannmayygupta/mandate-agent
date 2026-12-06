@@ -1,0 +1,187 @@
+{
+  "startedAt": "2026-12-06T15:26:32.889Z",
+  "network": "celo-sepolia",
+  "resumes": "sepolia_1796570321",
+  "actors": {
+    "owner": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+    "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+    "sessionKey": "0x69d1d9A5C6550963f926065B049894f3d0cC5F75",
+    "funder": "0xd5bf826eeAc75EeCc00C7628aF7671De1BB38146",
+    "router": "0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9"
+  },
+  "steps": [
+    {
+      "name": "fund the Altana owner: 0.147795 CELO from the funder",
+      "ok": true,
+      "detail": {
+        "tx": "0xb12b508d29eeb3c7af37b0eb89f4920f79e1d1e6110f26b5fcb031684f7ff880",
+        "block": 43286809
+      }
+    },
+    {
+      "name": "execute the payroll (3 currencies; release, swap, return, pay)",
+      "ok": false,
+      "detail": "plan finished as attention: ["
+    },
+    {
+      "name": "owner revokes the agent session",
+      "ok": true,
+      "detail": {
+        "transactionHash": "0x2b21e8213d1c63d88e4a89314805a12ff9456c34d1dfa3001e881f20fda4563c"
+      }
+    },
+    {
+      "name": "the revoked session tries an otherwise-allowed release",
+      "ok": true,
+      "detail": {
+        "refusedBy": "Altana protocol",
+        "reason": "Key hash 0xb7ae4a64c57b680f3075a670aa3aeff34d1c3da94e7fec4bb3d6924cc750a8ee is unknown. Try again; the debug log has the whole failure.",
+        "message": "Key hash 0xb7ae4a64c57b680f3075a670aa3aeff34d1c3da94e7fec4bb3d6924cc750a8ee is unknown. Try again; the debug log has the whole failure.",
+        "code": "unknown"
+      }
+    }
+  ],
+  "findings": {
+    "resumedFrom": {
+      "planState": "attention",
+      "groups": [
+        {
+          "currency": "NGN",
+          "state": "paid"
+        },
+        {
+          "currency": "IDR",
+          "state": "paid"
+        },
+        {
+          "currency": "BRL",
+          "state": "returned"
+        }
+      ]
+    },
+    "planId": "plan_mxbzlizp_0chh",
+    "mandateId": "sepolia_1796570321",
+    "relayedTx": {
+      "hash": "0xb3d37503779d142960f5ccc7fbf0908719492d430b62abd032d07c89ffbfa4e1",
+      "from": "0xf27f1312615b0462234c2ba934c19ddb10d8b8f4",
+      "to": "0xcb5cef3c54aa90e9a7ad602a258d3d360cc862b9",
+      "inputBytes": 1476,
+      "suffixAtTail": null,
+      "suffixAnywhereInInput": true
+    },
+    "payrollState": "attention",
+    "txs": [
+      {
+        "what": "release NGN",
+        "hash": "0xb3d37503779d142960f5ccc7fbf0908719492d430b62abd032d07c89ffbfa4e1",
+        "via": "altana",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "swap NGN",
+        "hash": "0xe33dbc7c9c1405d541991ac24320d7ddde290efc2fdd5599245574eda283fd38",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "return NGN",
+        "hash": "0x7a3cbb86239151904a2318ab896bc7fc19ccf7a07719b975bdebf5bfafe921f5",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "pay NGN",
+        "hash": "0x487007da1feb85f651b97063cbdf1704751e6b400fb1ad7a0706880a28d9439e",
+        "via": "altana",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "release IDR",
+        "hash": "0xd0ca3ec2f9bc58728eac6bb7d2ad404d287480bce8cca9bdd99978a96791e775",
+        "via": "altana",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "swap IDR",
+        "hash": "0x0e25284dc08bb43a1377b0ef0dac843702b09440304f27d4677a17d306627796",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "return IDR",
+        "hash": "0x32dc1b472c3943593d1cd1b92e81671800139376406c8c3ad82ac4d5cb1f3a3b",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "pay IDR",
+        "hash": "0x6489f75e27fca8bd36ea29c30b33ea9640cc86731e9ca045fcfe9bfd46cb8e86",
+        "via": "altana",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "release BRL",
+        "hash": "0xdfaef4ff37127b7426c6189905dac291bc1ecc714c28dca52324f7e7d060fce9",
+        "via": "altana",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "swap BRL",
+        "hash": "0x898084f87dc980bf7b92b64b9b931c7f2155bf43eacaf119fe2b6947e1f57b36",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      },
+      {
+        "what": "return BRL",
+        "hash": "0x71ea97d8ff817ba80b04df41d382cb885e34b26c435d57848276f22364ffc726",
+        "via": "direct",
+        "tailTagged": false,
+        "creditedBySdk": false
+      }
+    ],
+    "payees": [
+      {
+        "payee": "amina",
+        "paid": "44968500000",
+        "tx": "0x487007da1feb85f651b97063cbdf1704751e6b400fb1ad7a0706880a28d9439e"
+      },
+      {
+        "payee": "budi",
+        "paid": "39972000",
+        "tx": "0x6489f75e27fca8bd36ea29c30b33ea9640cc86731e9ca045fcfe9bfd46cb8e86"
+      },
+      {
+        "payee": "carla"
+      }
+    ],
+    "deskLeftovers": [
+      {
+        "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+        "bal": "0"
+      },
+      {
+        "token": "0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+        "bal": "0"
+      },
+      {
+        "token": "0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+        "bal": "0"
+      },
+      {
+        "token": "0xF0176c60311c31E97e9EF1761C9a4a04C255Db9c",
+        "bal": "0"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-06T15:27:00.974Z"
+}

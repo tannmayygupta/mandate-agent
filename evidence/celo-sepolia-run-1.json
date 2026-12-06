@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "runId": "plan_mxbzlizp_0chh",
+  "date": "2026-12-06T15:29:20.348Z",
+  "network": "celo-sepolia",
+  "chainId": 11142220,
+  "router": "0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9",
+  "owner": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+  "desk": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+  "fromBlock": 43285574,
+  "txs": [
+    {
+      "label": "release NGN",
+      "step": "release",
+      "hash": "0xb3d37503779d142960f5ccc7fbf0908719492d430b62abd032d07c89ffbfa4e1",
+      "via": "altana",
+      "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+      "amount": "30000000",
+      "group": "NGN"
+    },
+    {
+      "label": "swap USDT>NGN",
+      "step": "swap",
+      "hash": "0xe33dbc7c9c1405d541991ac24320d7ddde290efc2fdd5599245574eda283fd38",
+      "via": "direct",
+      "group": "NGN",
+      "moves": [
+        {
+          "role": "sell",
+          "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "30000000"
+        },
+        {
+          "role": "buy",
+          "token": "0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "to": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "44968500000"
+        }
+      ]
+    },
+    {
+      "label": "return NGN",
+      "step": "return",
+      "hash": "0x7a3cbb86239151904a2318ab896bc7fc19ccf7a07719b975bdebf5bfafe921f5",
+      "via": "direct",
+      "group": "NGN",
+      "moves": [
+        {
+          "role": "return",
+          "token": "0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "to": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "amount": "44968500000"
+        }
+      ]
+    },
+    {
+      "label": "pay NGN",
+      "step": "pay",
+      "hash": "0x487007da1feb85f651b97063cbdf1704751e6b400fb1ad7a0706880a28d9439e",
+      "via": "altana",
+      "group": "NGN",
+      "moves": [
+        {
+          "role": "pay",
+          "token": "0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "from": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "amount": "44968500000"
+        }
+      ]
+    },
+    {
+      "label": "release IDR",
+      "step": "release",
+      "hash": "0xd0ca3ec2f9bc58728eac6bb7d2ad404d287480bce8cca9bdd99978a96791e775",
+      "via": "altana",
+      "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+      "amount": "25000000",
+      "group": "IDR"
+    },
+    {
+      "label": "swap USDT>IDR",
+      "step": "swap",
+      "hash": "0x0e25284dc08bb43a1377b0ef0dac843702b09440304f27d4677a17d306627796",
+      "via": "direct",
+      "group": "IDR",
+      "moves": [
+        {
+          "role": "sell",
+          "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "25000000"
+        },
+        {
+          "role": "buy",
+          "token": "0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "to": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "39972000"
+        }
+      ]
+    },
+    {
+      "label": "return IDR",
+      "step": "return",
+      "hash": "0x32dc1b472c3943593d1cd1b92e81671800139376406c8c3ad82ac4d5cb1f3a3b",
+      "via": "direct",
+      "group": "IDR",
+      "moves": [
+        {
+          "role": "return",
+          "token": "0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "to": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "amount": "39972000"
+        }
+      ]
+    },
+    {
+      "label": "pay IDR",
+      "step": "pay",
+      "hash": "0x6489f75e27fca8bd36ea29c30b33ea9640cc86731e9ca045fcfe9bfd46cb8e86",
+      "via": "altana",
+      "group": "IDR",
+      "moves": [
+        {
+          "role": "pay",
+          "token": "0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "from": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "amount": "39972000"
+        }
+      ]
+    },
+    {
+      "label": "release BRL",
+      "step": "release",
+      "hash": "0xdfaef4ff37127b7426c6189905dac291bc1ecc714c28dca52324f7e7d060fce9",
+      "via": "altana",
+      "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+      "amount": "20000000",
+      "group": "BRL"
+    },
+    {
+      "label": "swap USDT>BRL",
+      "step": "swap",
+      "hash": "0x898084f87dc980bf7b92b64b9b931c7f2155bf43eacaf119fe2b6947e1f57b36",
+      "via": "direct",
+      "group": "BRL",
+      "moves": [
+        {
+          "role": "sell",
+          "token": "0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "20000000"
+        },
+        {
+          "role": "buy",
+          "token": "0xF0176c60311c31E97e9EF1761C9a4a04C255Db9c",
+          "to": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "amount": "111921600000000000000"
+        }
+      ]
+    },
+    {
+      "label": "return BRL",
+      "step": "return",
+      "hash": "0x71ea97d8ff817ba80b04df41d382cb885e34b26c435d57848276f22364ffc726",
+      "via": "direct",
+      "group": "BRL",
+      "moves": [
+        {
+          "role": "return",
+          "token": "0xF0176c60311c31E97e9EF1761C9a4a04C255Db9c",
+          "from": "0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "to": "0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A",
+          "amount": "111921600000000000000"
+        }
+      ]
+    }
+  ],
+  "payouts": [
+    {
+      "payee": "0x540A1C7d0037e9feE7D57A4eD7040B52B301Caa8",
+      "token": "0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+      "amount": "44968500000",
+      "ref": "0xc0d209456571b902a154728aa7c0a5e292593647e958da4876a696640dc2ed08",
+      "tx": "0x487007da1feb85f651b97063cbdf1704751e6b400fb1ad7a0706880a28d9439e",
+      "currency": "NGN"
+    },
+    {
+      "payee": "0xE9cFe28147f8D3C62b7ef867a642540DB385C189",
+      "token": "0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+      "amount": "39972000",
+      "ref": "0x6ed0b6b318b0748c922e2ea62a65802018017d887e90db1aac523ff512bad14e",
+      "tx": "0x6489f75e27fca8bd36ea29c30b33ea9640cc86731e9ca045fcfe9bfd46cb8e86",
+      "currency": "IDR"
+    }
+  ],
+  "unpaid": [
+    {
+      "currency": "BRL",
+      "state": "returned",
+      "note": "payout not sent, the router was never reached (pay BRL: The relay reported this transaction FAILED (status code 300) with no receipt on any chain, so it never reached a block: it was refused before being broadcast, not reverted on chain. Bundle 0xc97b7c8b20b1ed660aac94aefcbd46b330ef65de). The converted wBRL is safe in the owner's wallet; running the plan again retries the batch under the same one-"
+    }
+  ]
+}
