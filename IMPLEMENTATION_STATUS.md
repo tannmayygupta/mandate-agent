@@ -22,7 +22,7 @@ Last updated: 2026-12-04. Counts quoted here are checked by `npm run check:numbe
 | Level | What it is | State |
 |---|---|---|
 | 1. Offline | unit tests, a local Hardhat chain, a fork of mainnet with a stand-in swap, read-only calls to real services | done; the limits are in each component's "remaining risks" |
-| 2. Testnet (Celo Sepolia) | the real Altana relay, the router and the engine with free test funds. Textile does not run on Celo Sepolia, so the conversion cannot be proven here and must not be claimed from here | **BLOCKED_EXTERNAL_DEPENDENCY:** the test owner wallet has 0 CELO on Celo Sepolia; at least 1 test CELO is needed |
+| 2. Testnet (Celo Sepolia) | the real Altana relay, the router and the engine with free test funds. Textile does not run on Celo Sepolia, so the conversion cannot be proven here and must not be claimed from here | **BLOCKED_EXTERNAL_DEPENDENCY:** the test owner wallet has 0 CELO (nonce 0) on Celo Sepolia, re-checked 2026-12-06 after a funding attempt; at least 1 test CELO is needed. `npm run sepolia:e2e` stopped at its funding gate. Log: `TESTNET_EVIDENCE.md` |
 | 3. Mainnet | the real run: deploy, register, one tagged conversion, one payout to an independent person, a revoke | **BLOCKED_EXTERNAL_DEPENDENCY:** needs the owner's explicit approval, about 25 CELO and about 5 USDT, a named independent recipient, and the owner's own key. Nothing points at mainnet without `ALLOW_MAINNET=1` and `ATTRIBUTION_CODE` |
 
 ## Summary
