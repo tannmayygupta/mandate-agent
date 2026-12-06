@@ -2,7 +2,7 @@
 
 The single source of truth for what is built, what has been verified and where. If this file and another document disagree, this file wins; fix the other one in the same commit.
 
-Last updated: 2026-12-04. Counts quoted here are checked by `npm run check:numbers`; paths and commands by `npm run check:claims`.
+Last updated: 2026-12-06. Related: `TEST_STRATEGY.md` (what each test proves, clean-clone and fork runs), `TESTNET_EVIDENCE.md` (no testnet run yet), `MAINNET_READINESS.md`, `SECURITY_REVIEW.md`, `HACKATHON_READINESS.md`. Counts quoted here are checked by `npm run check:numbers`; paths and commands by `npm run check:claims`.
 
 ## Status vocabulary
 | Status | Meaning |

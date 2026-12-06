@@ -109,6 +109,8 @@ async function world(over: Partial<Mandate> = {}) {
   await pristine.restore();
   const router = await viem.deployContract("PayoutRouter");
   const deployBlock = await pub.getBlockNumber();
+  const venue = await viem.deployContract("MockTextile"); // test-only; never deployed anywhere
+  for (const l of [cfg.LOCALS.NGN, cfg.LOCALS.IDR, cfg.LOCALS.BRL]) await deal(l.address, venue.address, 1_000_000n * 10n ** BigInt(l.decimals)); // the venue's inventory: 1M of each REAL local token
   await deal(USDT, OWNER, 1_000_000_000n); // $1,000 of REAL USDT
   const now = Number((await pub.getBlock()).timestamp);
   const mandate: Mandate = {
@@ -154,13 +156,15 @@ async function world(over: Partial<Mandate> = {}) {
       return { hash, via: "direct", tagged: false };
     },
     async deskSwap(sell, buy, amount, { minBuy }) {
-      // stand-in for Textile: the REAL USDT leaves the desk (real transfer), the REAL local token is dealt to the desk at the live preview rate
+      // stand-in for Textile (the venue is the test-only MockTextile contract holding an inventory of the REAL local tokens): ONE transaction in
+      // which the REAL USDT leaves the desk and the REAL local token arrives, at the live preview rate, so both ERC-20 Transfer events are real
       const local = Object.values(cfg.LOCALS).find((l) => l.address === getAddress(buy))!;
       const bought = BigInt(Math.floor((Number(amount) / 1e6) * RATES[local.code] * 0.9993 * 10 ** local.decimals));
       if (bought < minBuy) throw new PortError(`quote below limit: ${bought} < ${minBuy}`, "below_limit");
-      const hash = await deskW.writeContract({ address: sell, abi: erc20Abi, functionName: "transfer", args: [MAKER, amount] });
-      await pub.waitForTransactionReceipt({ hash });
-      await deal(buy, DESK, (await balOf(buy, DESK)) + bought);
+      const allow = (await pub.readContract({ address: sell, abi: erc20Abi, functionName: "allowance", args: [DESK, venue.address] })) as bigint;
+      if (allow < amount) await pub.waitForTransactionReceipt({ hash: await deskW.writeContract({ address: sell, abi: erc20Abi, functionName: "approve", args: [venue.address, amount] }) });
+      const hash = await deskW.writeContract({ address: venue.address, abi: venue.abi, functionName: "swap", args: [sell, buy, amount, bought] });
+      assert.equal((await pub.waitForTransactionReceipt({ hash })).status, "success", "the stand-in swap reverted");
       return { hash, via: "direct", tagged: false, rfqId: "fork", sold: amount, bought, fee: 0n };
     },
     localPerUsd: async (code) => ({ ok: true, rate: RATES[code] * 0.9993 }),
@@ -204,8 +208,11 @@ describe("Mandate rehearsal on a fork of real Celo mainnet", () => {
     assert.ok(released.every((e) => getAddress(e.args.desk!) === DESK), "every release went to the desk and nowhere else");
 
     // the independent chain verifier, run against the real tokens' receipts
-    const ev = JSON.parse(JSON.stringify(buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo", chainId: 42220, router: w.router.address, desk: DESK, tokens: w.port.tokens, fromBlock: Number(w.deployBlock) - 1 })));
-    const v = await verifyRun(pub as never, ev, {});
+    // the fork's own chain id is 31337 (the verifier must see the chain the evidence names), and the stand-in transactions carry no tag, so the
+    // tag lookup is declared here rather than measured: this test is about the token flows, not tag crediting
+    const forkTag = "celo_test00000001";
+    const ev = JSON.parse(JSON.stringify(buildRunEvidence({ plan: done, mandate: w.mandate, network: "celo", chainId: await pub.getChainId(), router: w.router.address, desk: DESK, tokens: w.port.tokens, tag: forkTag, fromBlock: Number(w.deployBlock) - 1, date: new Date(Number((await pub.getBlock()).timestamp) * 1000 + 1000).toISOString() })));
+    const v = await verifyRun(pub as never, ev, { tagOf: async () => [forkTag] });
     assert.deepEqual(v.checks.filter((c) => !c.ok && c.severity === "fail"), []);
     assert.equal(v.ok, true);
   });

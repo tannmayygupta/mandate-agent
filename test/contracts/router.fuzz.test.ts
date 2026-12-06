@@ -159,6 +159,9 @@ async function runSeed(seed: number, steps: number) {
     const t = tokens.find((x) => getAddress(x.address) === getAddress(token))!;
     assert.equal(await t.read.balanceOf([who]), amt, `seed ${seed}: balance of ${who} in ${token}`);
   }
+  // invariant: the router never custodies anything. It pulls from the owner and pays out in the same call, so after any sequence of
+  // operations (successful or refused) its balance in every token is exactly zero.
+  for (const t of tokens) assert.equal(await t.read.balanceOf([router.address]), 0n, `seed ${seed}: the router holds ${getAddress(t.address)}`);
   return { ok, refused, refusals: Object.fromEntries(refusals) };
 }
 

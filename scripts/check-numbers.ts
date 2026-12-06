@@ -13,7 +13,7 @@ if (contracts === undefined) { console.log("running npm run test:contracts ...")
 if (app === undefined || contracts === undefined) { console.error("could not read the real test counts (did a suite fail to run?)"); process.exit(2); }
 console.log(`real counts: ${app} app tests, ${contracts} contract tests`);
 
-const files: string[] = ["README.md", "llms.txt", "SECURITY.md", "CONTEXT.md", "AGENTS.md", "IMPLEMENTATION_STATUS.md", "TESTNET_EVIDENCE.md", "MAINNET_READINESS.md", "SECURITY_AUDIT.md", "HACKATHON_READINESS.md"].filter(existsSync);
+const files: string[] = ["README.md", "llms.txt", "SECURITY.md", "CONTEXT.md", "AGENTS.md", "IMPLEMENTATION_STATUS.md", "TESTNET_EVIDENCE.md", "MAINNET_READINESS.md", "SECURITY_REVIEW.md", "TEST_STRATEGY.md", "HACKATHON_READINESS.md"].filter(existsSync);
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(md|txt)$/.test(f)) files.push(p); } };
 for (const d of ["docs"]) if (existsSync(d)) walk(d);
 for (const f of readdirSync("src/web")) files.push(join("src/web", f));

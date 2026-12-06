@@ -1,4 +1,4 @@
-# Security audit (self-audit)
+﻿# Security review (self-review)
 
 **This is not an external audit.** No third party has audited the contract or the server. It records what was reviewed, by what method, what was found and what is open. The model of who can do what is in `SECURITY.md`; findings from the independent review are in `docs/incidents/2026-12-04-independent-review-fund-stranding-and-forgeable-evidence.md`.
 

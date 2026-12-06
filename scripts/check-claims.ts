@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };
-const files: string[] = ["README.md", "llms.txt", "SECURITY.md", "CONTEXT.md", "AGENTS.md", "IMPLEMENTATION_STATUS.md", "TESTNET_EVIDENCE.md", "MAINNET_READINESS.md", "SECURITY_AUDIT.md", "HACKATHON_READINESS.md"].filter(existsSync);
+const files: string[] = ["README.md", "llms.txt", "SECURITY.md", "CONTEXT.md", "AGENTS.md", "IMPLEMENTATION_STATUS.md", "TESTNET_EVIDENCE.md", "MAINNET_READINESS.md", "SECURITY_REVIEW.md", "TEST_STRATEGY.md", "HACKATHON_READINESS.md"].filter(existsSync);
 // incident notes are history: they may name files that were deleted on purpose
 const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (f !== "incidents") walk(p); } else if (f.endsWith(".md")) files.push(p); } };
 if (existsSync("docs")) walk("docs");

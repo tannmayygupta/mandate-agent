@@ -13,6 +13,7 @@ const key = generatePrivateKey();
 process.env.AGENT_PRIVATE_KEY = key;
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "mandate-textile-"));
 process.env.TEXTILE_BASE = "https://textile.test/v2";
+process.env.ATTRIBUTION_CODE = "celo_test00000001"; // a valid format; the suite must not depend on a developer's .env (a clean clone has none)
 delete process.env.TEXTILE_API_KEY;
 
 const cfg = await import("../src/kit/config.js");
