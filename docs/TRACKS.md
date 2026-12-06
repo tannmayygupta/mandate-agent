@@ -1,6 +1,6 @@
-# Tracks: what is built, where, and its status
+﻿# Tracks: what is built, where, and its status
 
-Status as of 2026-12-01 (night). "Built" means code and tests exist; "run" means it has happened on a real network. **Nothing below has run on Celo mainnet.** Test counts are in `docs/CLAIMS.md`.
+Status as of 2026-12-06. Agent Vault is not entered (decided). "Built" means code and tests exist; "run" means it has happened on a real network. **Nothing below has run on Celo mainnet.** Test counts are in `docs/CLAIMS.md`.
 
 ## Stablecoin Corridors (Textile FX): built, not run
 * Requirement: a tagged Textile conversion on Celo mainnet in a listed corridor, used in the flow; a local-stablecoin payment to a recipient outside the team; ERC-8004.

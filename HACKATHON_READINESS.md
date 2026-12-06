@@ -1,0 +1,65 @@
+# Hackathon readiness
+
+Honest position on 2026-12-06, about 17 hours before the deadline (Mon 7 Dec, 09:00 GMT): the repo is strong, the evidence is absent. Per-component status: `IMPLEMENTATION_STATUS.md`. Product story: `docs/PRODUCT.md`. Mainnet steps: `MAINNET_READINESS.md`.
+
+## Tracks we enter
+| Track | Entering | Why | Gate status |
+|---|---|---|---|
+| Stablecoin Corridors (Textile FX) | yes | the conversion into each person's own stablecoin is the product | **not met**: no tagged mainnet conversion, no payout to an outside recipient, no ERC-8004 id |
+| Altana Smart Agentic Wallets | yes | the owner keeps custody; the agent holds a limited session key | **not met**: nothing has run on Altana mainnet; no session demo; no revoke demo |
+| Self Agent ID | add-on only if time allows | built and tested offline; needs a person's passport scan | not met |
+| Agent Vault | **no** (decided) | fakes only; not on the money path; claiming it would be unsupported | not entered |
+
+Rule from the event: a project that misses a track's requirement is not scored in that track. At this moment none of the four requirements for either primary track is met.
+
+## Criteria (25% each for Corridors and Altana) against the evidence
+| Criterion | Today | What changes it |
+|---|---|---|
+| Quality of execution | repo, tests, verifier, docs: strong; works on mainnet: **no** | one real run recorded with `npm run verify` passing |
+| Clear value proposition | strong and checkable: a cap plus a contract allowlist can still pay any address; the router pins recipients | already in `README.md` and `docs/PRODUCT.md` |
+| Initial traction with tagged onchain activity | **zero** | tagged transactions on mainnet; an independent recipient; repeat use |
+| A named user and a real job done | **zero** | a named person who agrees, and a real payout measured on a recorded run |
+
+## Differentiation, stated defensibly
+* Real and checkable: recipient pinning enforced by a contract with no admin; unknown outcomes parked rather than guessed; evidence a stranger can re-verify from the chain; a mutation-tested router (16 of 16 injected bugs caught) and a differential fuzz.
+* Not claimed: first, only or novel as a category. By our own reading of the gallery on 3 December, about half of 63 entries were payroll or payout agents, and several say "the agent can only pay what you set". A judge will compare; our edge is rigor and the pinned-recipient design, and only a real run turns that into proof.
+* Competitor claims are not made in this repo because they are not verified here.
+
+## Demo script (what to show, and what runs today)
+| Step | Shown | Runs today |
+|---|---|---|
+| 1 | the problem in one sentence and the architecture diagram (`docs/PRODUCT.md`) | yes |
+| 2 | `/refusals`: five refusals, each naming its layer | yes (simulation) |
+| 3 | a payroll plan checked against the live policy, then approved | yes (simulation) |
+| 4 | the run: release, tagged swap, return, pay | simulation and a mainnet fork with a stand-in swap; **real run not done** |
+| 5 | `npm run verify` re-checking the run from the chain | tamper-tested; **no real run exists** |
+| 6 | the owner revokes; the next run is refused | built; **not run on Altana** |
+
+Every simulated page says it is simulated. Do not present the simulation as a mainnet result.
+
+## Submission checklist
+| Item | State |
+|---|---|
+| Public GitHub repo, resolves | done (`tannmayygupta/mandate-agent`, HTTP 200) |
+| Project registered on Loops | reported by the owner as done; no AskBots issues appeared on the repo, so confirm on the Loops page |
+| Attribution tag in every counted transaction | tag set and valid; no counted transaction yet |
+| ERC-8004 registration | not done (needs gas) |
+| Real mainnet run, with hashes in `docs/CLAIMS.md` | not done |
+| Named user in `docs/users.md` | not done |
+| Public URL | not done |
+| `loops evaluate` on the final code | run for Corridors on commit `22cd650`: it prints a review prompt and does not score; no change since matters for the verdict |
+| Numbers consistent | `npm run check:numbers` passes (141 app, 67 contract) |
+| Follow @Celo and @CeloDevs on X | the owner |
+
+## Submission draft (text to use only once the facts hold)
+> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (141 app and 67 contract tests, 16 of 16 injected contract bugs caught); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
+
+Replace the bracket with facts only. If nothing has run on mainnet, say so in that sentence.
+
+## Priorities for the remaining hours
+1. Funds and a recipient address (the owner): about 25 CELO and 5 USDT; one outside recipient, named with consent.
+2. Sepolia run (free): proves the relay, tag position, session caps and revoke.
+3. One small mainnet run, `npm run verify`, `docs/CLAIMS.md` and `IMPLEMENTATION_STATUS.md` updated from the evidence.
+4. Public URL, Loops project update, submit.
+
+If step 1 does not happen, the honest submission is: complete, tested offline, mainnet-ready with a dry-run deploy estimate, nothing run on a real network.
