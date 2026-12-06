@@ -46,13 +46,13 @@ Every simulated page says it is simulated. Do not present the simulation as a ma
 | ERC-8004 registration | mainnet: not done (needs gas); Celo Sepolia: agent 1246 (testnet, does not count) |
 | Real mainnet run, with hashes in `docs/CLAIMS.md` | not done |
 | Named user in `docs/users.md` | not done |
-| Public URL | not done |
+| Public URL | not deployed: `/testnet` is built and served locally and `docs/DEPLOY.md` has the exact steps, but a host account is the owner's to create |
 | `loops evaluate` on the final code | run for Corridors on commit `22cd650`: it prints a review prompt and does not score; no change since matters for the verdict |
-| Numbers consistent | `npm run check:numbers` passes (143 app, 69 contract) |
+| Numbers consistent | `npm run check:numbers` passes (150 app, 69 contract) |
 | Follow @Celo and @CeloDevs on X | the owner |
 
 ## Submission draft (text to use only once the facts hold)
-> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (143 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
+> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (150 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
 
 Replace the bracket with facts only. If nothing has run on mainnet, say so in that sentence.
 

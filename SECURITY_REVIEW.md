@@ -1,4 +1,4 @@
-﻿# Security review (self-review)
+# Security review (self-review)
 
 **This is not an external audit.** No third party has audited the contract or the server. It records what was reviewed, by what method, what was found and what is open. The model of who can do what is in `SECURITY.md`; findings from the independent review are in `docs/incidents/2026-12-04-independent-review-fund-stranding-and-forgeable-evidence.md`.
 
@@ -8,7 +8,7 @@ Date: 2026-12-06. Scope: `contracts/PayoutRouter.sol`, `src/core/engine.ts`, `sr
 | Method | Result |
 |---|---|
 | Independent code review by a second agent that was given the code, not conclusions | 17 defects in the surrounding code, none in the router; 15 fixed, 1 partly, 1 open |
-| Unit and negative tests | `npm test`: 143 app tests pass; `npm run test:contracts`: 69 contract tests pass |
+| Unit and negative tests | `npm test`: 150 app tests pass; `npm run test:contracts`: 69 contract tests pass |
 | Differential fuzz of the router against the TypeScript model | 3 seeds of 1,500 random operations, each core rule exercised (`test/contracts/router.fuzz.test.ts`) |
 | Mutation testing of the router | `npm run contracts:mutate`: 16 injected bugs, 16 caught (run 2026-12-06) |
 | Hostile token | a token that re-enters the router mid-payout (`contracts/mocks/ReentrantToken.sol`, `test/contracts/router.test.ts`) |

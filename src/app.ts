@@ -19,6 +19,7 @@ import { cardPageHtml, landingHtml, refusalsHtml } from "./web/site.js";
 import { buildCard } from "./core/card.js";
 import { runRefusals } from "./core/refusals.js";
 import { proofHtml } from "./web/proof.js";
+import { loadTestnetEvidence, testnetHtml } from "./web/testnet.js";
 import { mountGateway, type GatewayDeps } from "./gateway/routes.js";
 import type { RouterSummary } from "./core/chainProof.js";
 import type { IntakePort, IntakeSource } from "./intake/agentVault.js";
@@ -112,6 +113,9 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get("/api/proof", async (c) => c.json(await proofData(deps)));
   app.get("/proof", async (c) => c.html(proofHtml(await proofData(deps), deps)));
+  // the recorded Celo Sepolia evidence, rendered from the committed files only (see src/web/testnet.ts); works in any mode and is always labelled testnet
+  app.get("/testnet", (c) => c.html(testnetHtml(loadTestnetEvidence())));
+  app.get("/api/testnet", (c) => c.json(loadTestnetEvidence()));
   // ---- public site: only mandates whose owner agreed to show them (always the demo mandate in simulation) ----
   const ctx = { mode: deps.mode, network: deps.network, explorer: deps.explorer };
   const showable = (m: Mandate) => m.status === "active" && (deps.mode === "sim" || m.customer?.consent === true);

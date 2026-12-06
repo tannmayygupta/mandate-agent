@@ -9,7 +9,7 @@ Automated tests prove behaviour against: in-memory simulation, a local Hardhat c
 | Command | What it runs | Last observed (2026-12-06 unless stated) |
 |---|---|---|
 | `npm run typecheck` | the TypeScript compiler over app, scripts and tests | clean |
-| `npm test` | 143 app tests via `tsx --test test/*.test.ts` | 143 pass, 0 fail, 0 skipped, 0 cancelled; every test's data directory is removed on exit (`test/tempDir.ts`) |
+| `npm test` | 150 app tests via `tsx --test test/*.test.ts` | 150 pass, 0 fail, 0 skipped, 0 cancelled; every test's data directory is removed on exit (`test/tempDir.ts`) |
 | `npm run test:contracts` | 69 tests on a local Hardhat chain (our real bytecode) | 69 passing, 0 failing |
 | `npm run contracts:mutate` | injects 16 bugs into `PayoutRouter.sol` one at a time and re-runs the suite | 16 of 16 killed |
 | `npm run test:fork` | the whole flow on a fork of Celo mainnet (real USDT, cNGN, IDRX, wBRL) with a stand-in swap; needs `CELO_RPC_URL`; not in CI | 5 passing on 2026-12-06 through a Chainstack node (about 2 minutes), after a fixture fix described under "Fork run" |

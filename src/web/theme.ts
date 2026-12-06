@@ -50,13 +50,13 @@ input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px sol
 
 const LOGO = `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="var(--accent)" stroke-width="3.2" stroke-dasharray="52 12" stroke-linecap="round" transform="rotate(-60 13 13)"/><circle cx="13" cy="13" r="3" fill="var(--accent)"/></svg>`;
 
-export interface ShellOpts { title: string; mode: "sim" | "live"; network: string; path: string; body: string; script?: string; description?: string }
+export interface ShellOpts { title: string; mode: "sim" | "live"; network: string; path: string; body: string; script?: string; description?: string; chip?: string }
 export function shell(o: ShellOpts): string {
   const link = (href: string, label: string) => `<a class="l" href="${href}"${o.path === href ? ' aria-current="page"' : ""}>${label}</a>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.title)}</title>
 <meta name="description" content="${esc(o.description ?? "Mandate: payroll an AI can run but cannot misdirect.")}"><meta name="color-scheme" content="light dark"><style>${CSS}</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav"><div class="bar"><a class="brand" href="/">${LOGO}Mandate</a>${link("/mandate", "Mandate card")}${link("/refusals", "Refusals")}${link("/proof", "Proof")}${link("/app", "Owner")}<span class="chip ${o.mode === "sim" ? "sim" : ""}">${o.mode === "sim" ? 'Simulation<span class="long"> · no real money</span>' : `Live<span class="long"> · ${esc(o.network)}</span>`}</span></div></header>
+<header class="nav"><div class="bar"><a class="brand" href="/">${LOGO}Mandate</a>${link("/mandate", "Mandate card")}${link("/refusals", "Refusals")}${link("/proof", "Proof")}${link("/testnet", "Testnet evidence")}${link("/app", "Owner")}<span class="chip ${o.mode === "sim" && !o.chip ? "sim" : ""}">${o.chip ? esc(o.chip) : o.mode === "sim" ? 'Simulation<span class="long"> · no real money</span>' : `Live<span class="long"> · ${esc(o.network)}</span>`}</span></div></header>
 <main id="main" class="wrap">${o.body}</main>
 <footer class="site"><div class="wrap"><p><b>Honest status.</b> ${o.mode === "sim" ? "This page is running in simulation: nothing here is a real transaction." : "Every transaction shown links to the explorer."} What is proven and what is not is listed in <a href="https://github.com/tannmayygupta/mandate-agent/blob/main/docs/CLAIMS.md">docs/CLAIMS.md</a>. Built for the Agents Open for Business hackathon on Celo.</p></div></footer>
 ${o.script ? `<script>${o.script}</script>` : ""}</body></html>`;

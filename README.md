@@ -9,8 +9,8 @@ Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 
 | | |
 |---|---|
 | **Status** | Built and tested offline; run with test funds on Celo Sepolia ([what ran](#on-celo-sepolia-test-funds)); **nothing has run on Celo mainnet yet** ([what is not](#live-on-celo-mainnet)). |
-| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
-| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (143 app tests, 69 contract tests) · `SIM=1 npm start` (labelled simulation) |
+| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md) (also served at `/testnet`; deployment steps in [docs/DEPLOY.md](docs/DEPLOY.md)) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
+| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (150 app tests, 69 contract tests) · `SIM=1 npm start` (labelled simulation) |
 | **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify -- --network celo-sepolia` (the recorded Sepolia run re-checked against the chain) · `npm run check:evidence` (every cited hash exists) · `npm run contracts:mutate` (16 injected bugs, all caught) |
 
 ## In 30 seconds
@@ -27,7 +27,7 @@ Labels: **TEST** = a command and a count that runs offline. **TESTNET** = ran on
 |---|---|---|
 | Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (69 contract tests, including a hostile re-entrant token) |
 | Policy model equals the contract; tests can fail | TEST | differential fuzz (3 seeds x 1,500 operations); `npm run contracts:mutate`: 16 of 16 mutants caught |
-| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (143 app tests) |
+| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (150 app tests) |
 | Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, the ERC-20 transfers of every swap and return, release = sold + change, bought = returned = paid + dust, pinned router/desk/tokens, router code equals the artifact, finality, chain id, tag; fails on forgery | TEST; PASS on the Sepolia run | `test/contracts/engine.chain.test.ts`; `npm run verify -- --network celo-sepolia` |
 | x402: real buyer, real facilitator code, USDT-shaped token, exact mainnet parameters, settled on a local chain; replays refused | TEST, NOT RUN on `api.x402.celo.org` | `test/contracts/x402.chain.test.ts` |
 | Self Agent ID on the wire: the SDK's own signer; raw body, path, replay, freshness; one limit per person | TEST, NOT RUN against a real registration | `test/self.test.ts`, `test/gateway.test.ts` |

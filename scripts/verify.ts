@@ -1,6 +1,7 @@
 // Independently re-check every recorded run in evidence/ against the chain. Exit code 1 if any check fails, 2 if there is nothing to check.
-// Usage: npm run verify [-- --network celo|celo-sepolia] [--file evidence/x.json]
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+// Usage: npm run verify [-- --network celo|celo-sepolia] [--file evidence/x.json] [--json evidence/<network>-verify-report.json]
+// --json writes the verdict (every check, the date, the command) so a public page can show a dated snapshot; the page says it is a snapshot.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPublicClient, http, type Hex } from "viem";
 import { celo, celoSepolia } from "viem/chains";
@@ -19,7 +20,8 @@ function pinsFor(net: RunEvidence["network"]): Pins | undefined {
 }
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
-const only = arg("--network"), fileArg = arg("--file");
+const only = arg("--network"), fileArg = arg("--file"), jsonOut = arg("--json");
+const report: { date: string; command: string; runs: { file: string; ok: boolean; checks: unknown[] }[] } = { date: new Date().toISOString(), command: `npm run verify${only ? ` -- --network ${only}` : ""}`, runs: [] };
 const dir = "evidence";
 const files = fileArg ? [fileArg] : existsSync(dir) ? readdirSync(dir).filter((f) => /-run-.*\.json$/.test(f)).map((f) => join(dir, f)).sort() : [];
 if (!files.length) { console.log("no run evidence found in evidence/*-run-*.json: nothing to verify (this is NOT a pass)"); process.exit(2); }
@@ -52,10 +54,12 @@ for (const f of files) {
   if (!routerCode) v.checks.push({ name: "router code is the compiled PayoutRouter", ok: false, detail: "no compiled artifact: run `npm run contracts:build` so the on-chain code can be compared", severity: "fail" }), v.ok = false;
   if (!pins) v.checks.push({ name: "the router is tied to a published deployment", ok: false, detail: `deployments/${run.network}.json is missing: this evidence cannot be tied to a router we published (a lookalike contract would verify)`, severity: "fail" }), v.ok = false;
   checked++;
+  report.runs.push({ file: f.replace(/\\/g, "/"), ok: v.ok, checks: v.checks });
   console.log(`\n${v.ok ? "PASS" : "FAIL"}  ${f}  (${run.network}, ${run.txs.length} txs, ${run.payouts.length} payouts)`);
   for (const c of v.checks) console.log(`  ${c.ok ? "ok  " : c.severity === "info" ? "info" : "FAIL"}  ${c.name}: ${c.detail}`);
   if (!v.ok) failed++;
 }
 if (!checked) { console.log("no evidence file matched the filter (this is NOT a pass)"); process.exit(2); }
 console.log(`\n${checked - failed}/${checked} runs verified against the chain`);
+if (jsonOut) { writeFileSync(jsonOut, JSON.stringify(report, null, 2) + "\n"); console.log(`verdict written to ${jsonOut}`); }
 process.exit(failed ? 1 : 0);

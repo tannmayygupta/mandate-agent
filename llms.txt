@@ -6,13 +6,13 @@ This file is a map, not evidence. `docs/CLAIMS.md` lists every claim with its st
 
 ## Run
 - `npm install --ignore-scripts && npm run contracts:build`
-- `npm run typecheck && npm test && npm run test:contracts` (143 app tests, 69 contract tests)
+- `npm run typecheck && npm test && npm run test:contracts` (150 app tests, 69 contract tests)
 - `npm run contracts:mutate` (16 injected bugs, 16 caught)
 - `npm run check:numbers` (quoted counts equal real counts); `npm run verify -- --network celo-sepolia` (the recorded Sepolia run against the chain; no mainnet run yet)
 - `SIM=1 npm start` (labelled simulation: `/`, `/refusals`, `/mandate`, `/proof`, `/app`)
 
 ## Read first
-- `README.md`, `IMPLEMENTATION_STATUS.md` (per-component status), `TESTNET_EVIDENCE.md`, `docs/PRODUCT.md`, `docs/JUDGES.md`, `docs/CLAIMS.md`, `docs/TRACKS.md`, `SECURITY.md`, `CONTEXT.md`, `docs/adr/`, `docs/incidents/`, `docs/users.md`, `docs/AI_DISCLOSURE.md`
+- `README.md`, `IMPLEMENTATION_STATUS.md` (per-component status), `TESTNET_EVIDENCE.md` (served at `/testnet`), `docs/DEPLOY.md`, `docs/PRODUCT.md`, `docs/JUDGES.md`, `docs/CLAIMS.md`, `docs/TRACKS.md`, `SECURITY.md`, `CONTEXT.md`, `docs/adr/`, `docs/incidents/`, `docs/users.md`, `docs/AI_DISCLOSURE.md`
 
 ## Code map
 - `contracts/PayoutRouter.sol`: on-chain policy; `contracts/mocks/`: test-only (venue, tokens, EIP-3009 token, identity registry)

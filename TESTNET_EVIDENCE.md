@@ -1,6 +1,6 @@
 # Testnet evidence (Celo Sepolia, chain 11142220)
 
-Everything here happened on **Celo Sepolia with free test funds**. None of it is mainnet activity and none of it counts for the hackathon. Every hash below is checked to exist by `npm run check:evidence`; the payroll run is re-checked from the chain by `npm run verify -- --network celo-sepolia`. Raw records: `evidence/sepolia-e2e-*.json` (one per attempt, written after every step), `evidence/celo-sepolia-run-1.json`, `evidence/celo-sepolia-identity.json`, `evidence/celo-sepolia-x402.json`, `deployments/celo-sepolia.json`.
+Everything here happened on **Celo Sepolia with free test funds**. None of it is mainnet activity and none of it counts for the hackathon. Every hash below is checked to exist by `npm run check:evidence`; the payroll run is re-checked from the chain by `npm run verify -- --network celo-sepolia`. The same record is rendered by the app at `/testnet` (see `docs/DEPLOY.md`). Raw records: `evidence/sepolia-e2e-*.json` (one per attempt, written after every step), `evidence/celo-sepolia-run-1.json`, `evidence/celo-sepolia-identity.json`, `evidence/celo-sepolia-x402.json`, `deployments/celo-sepolia.json`.
 
 Explorer: open any hash below at `https://celo-sepolia.blockscout.com/tx/<hash>` and any address at `https://celo-sepolia.blockscout.com/address/<address>`.
 

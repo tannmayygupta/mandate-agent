@@ -1,0 +1,438 @@
+{
+  "date": "2026-12-06T17:17:54.511Z",
+  "command": "npm run verify -- --network celo-sepolia",
+  "runs": [
+    {
+      "file": "evidence/celo-sepolia-run-1.json",
+      "ok": true,
+      "checks": [
+        {
+          "name": "the evidence records at least one transaction and one payout",
+          "ok": true,
+          "detail": "11 transactions, 2 payouts",
+          "severity": "fail"
+        },
+        {
+          "name": "declared payment references are unique",
+          "ok": true,
+          "detail": "2 payouts, 2 distinct references",
+          "severity": "fail"
+        },
+        {
+          "name": "router is the published PayoutRouter",
+          "ok": true,
+          "detail": "evidence 0x46CabB0713d316B0d12E9D865be3b41B0aCd1DE9, published 0x46cabb0713d316b0d12e9d865be3b41b0acd1de9",
+          "severity": "fail"
+        },
+        {
+          "name": "desk is the published agent wallet",
+          "ok": true,
+          "detail": "evidence 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E, published 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E",
+          "severity": "fail"
+        },
+        {
+          "name": "every token in the evidence is a published stablecoin",
+          "ok": true,
+          "detail": "4 token(s), all published",
+          "severity": "fail"
+        },
+        {
+          "name": "chain id equals the evidence's",
+          "ok": true,
+          "detail": "client reads chain 11142220, evidence says 11142220",
+          "severity": "fail"
+        },
+        {
+          "name": "network label \"celo-sepolia\" matches its chain id",
+          "ok": true,
+          "detail": "expected 11142220, evidence says 11142220",
+          "severity": "fail"
+        },
+        {
+          "name": "currencies declared unpaid in this run",
+          "ok": true,
+          "detail": "BRL (returned): payout not sent, the router was never reached (pay BRL: The relay reported this transaction FAILED (status code 300) with no receipt on any chain, so it never r",
+          "severity": "info"
+        },
+        {
+          "name": "release NGN: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "release NGN: receipt",
+          "ok": true,
+          "detail": "0xb3d37503779d142960f5ccc7fbf0908719492d430b62abd032d07c89ffbfa4e1 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>NGN: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>NGN: receipt",
+          "ok": true,
+          "detail": "0xe33dbc7c9c1405d541991ac24320d7ddde290efc2fdd5599245574eda283fd38 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "return NGN: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "return NGN: receipt",
+          "ok": true,
+          "detail": "0x7a3cbb86239151904a2318ab896bc7fc19ccf7a07719b975bdebf5bfafe921f5 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "pay NGN: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "pay NGN: receipt",
+          "ok": true,
+          "detail": "0x487007da1feb85f651b97063cbdf1704751e6b400fb1ad7a0706880a28d9439e status success",
+          "severity": "fail"
+        },
+        {
+          "name": "release IDR: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "release IDR: receipt",
+          "ok": true,
+          "detail": "0xd0ca3ec2f9bc58728eac6bb7d2ad404d287480bce8cca9bdd99978a96791e775 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>IDR: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>IDR: receipt",
+          "ok": true,
+          "detail": "0x0e25284dc08bb43a1377b0ef0dac843702b09440304f27d4677a17d306627796 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "return IDR: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "return IDR: receipt",
+          "ok": true,
+          "detail": "0x32dc1b472c3943593d1cd1b92e81671800139376406c8c3ad82ac4d5cb1f3a3b status success",
+          "severity": "fail"
+        },
+        {
+          "name": "pay IDR: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "pay IDR: receipt",
+          "ok": true,
+          "detail": "0x6489f75e27fca8bd36ea29c30b33ea9640cc86731e9ca045fcfe9bfd46cb8e86 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "release BRL: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "release BRL: receipt",
+          "ok": true,
+          "detail": "0xdfaef4ff37127b7426c6189905dac291bc1ecc714c28dca52324f7e7d060fce9 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>BRL: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>BRL: receipt",
+          "ok": true,
+          "detail": "0x898084f87dc980bf7b92b64b9b931c7f2155bf43eacaf119fe2b6947e1f57b36 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "return BRL: transaction used once",
+          "ok": true,
+          "detail": "unique",
+          "severity": "fail"
+        },
+        {
+          "name": "return BRL: receipt",
+          "ok": true,
+          "detail": "0x71ea97d8ff817ba80b04df41d382cb885e34b26c435d57848276f22364ffc726 status success",
+          "severity": "fail"
+        },
+        {
+          "name": "evidence date is not before its last transaction",
+          "ok": true,
+          "detail": "evidence 2026-12-06T15:29:20.348Z; last transaction mined at 2026-12-06T15:20:11.000Z",
+          "severity": "fail"
+        },
+        {
+          "name": "every transaction is in a finalized block",
+          "ok": true,
+          "detail": "last transaction in block 43286423, finalized block 43292248",
+          "severity": "fail"
+        },
+        {
+          "name": "router code is the compiled PayoutRouter",
+          "ok": true,
+          "detail": "5189 bytes on chain, 5189 compiled",
+          "severity": "fail"
+        },
+        {
+          "name": "release NGN: Released event to the desk",
+          "ok": true,
+          "detail": "owner 0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A desk 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E amount 30000000",
+          "severity": "fail"
+        },
+        {
+          "name": "release IDR: Released event to the desk",
+          "ok": true,
+          "detail": "owner 0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A desk 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E amount 25000000",
+          "severity": "fail"
+        },
+        {
+          "name": "release BRL: Released event to the desk",
+          "ok": true,
+          "detail": "owner 0x69a56207B7ff443F6Dfb21EEa4DBFaAECe93dE3A desk 0x8b5751D15b4e67334DFb74a818723bC4e4b05a3E amount 20000000",
+          "severity": "fail"
+        },
+        {
+          "name": "pay NGN: Paid events equal the declared payouts",
+          "ok": true,
+          "detail": "1 on chain, 1 declared",
+          "severity": "fail"
+        },
+        {
+          "name": "payout NGN to 0x540A1C7d0037e9feE7D57A4eD7040B52B301Caa8",
+          "ok": true,
+          "detail": "amount 44968500000 ref 0xc0d209456571b902a154728aa7c0a5e292593647e958da4876a696640dc2ed08",
+          "severity": "fail"
+        },
+        {
+          "name": "pay IDR: Paid events equal the declared payouts",
+          "ok": true,
+          "detail": "1 on chain, 1 declared",
+          "severity": "fail"
+        },
+        {
+          "name": "payout IDR to 0xE9cFe28147f8D3C62b7ef867a642540DB385C189",
+          "ok": true,
+          "detail": "amount 39972000 ref 0x6ed0b6b318b0748c922e2ea62a65802018017d887e90db1aac523ff512bad14e",
+          "severity": "fail"
+        },
+        {
+          "name": "every payout belongs to a recorded pay transaction",
+          "ok": true,
+          "detail": "yes",
+          "severity": "fail"
+        },
+        {
+          "name": "payee 0x540A1C7d0037e9feE7D57A4eD7040B52B301Caa8 was on the owner's allowlist when paid",
+          "ok": true,
+          "detail": "last PayeeSet before block 43286383: allowed=true",
+          "severity": "fail"
+        },
+        {
+          "name": "payee 0xE9cFe28147f8D3C62b7ef867a642540DB385C189 was on the owner's allowlist when paid",
+          "ok": true,
+          "detail": "last PayeeSet before block 43286406: allowed=true",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>NGN: sell 30000000 of 0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "ok": true,
+          "detail": "Transfer events add up to 30000000, evidence says 30000000",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>NGN: buy 44968500000 of 0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "ok": true,
+          "detail": "Transfer events add up to 44968500000, evidence says 44968500000",
+          "severity": "fail"
+        },
+        {
+          "name": "return NGN: return 44968500000 of 0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "ok": true,
+          "detail": "Transfer events add up to 44968500000, evidence says 44968500000",
+          "severity": "fail"
+        },
+        {
+          "name": "pay NGN: pay 44968500000 of 0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "ok": true,
+          "detail": "Transfer events add up to 44968500000, evidence says 44968500000",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>IDR: sell 25000000 of 0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "ok": true,
+          "detail": "Transfer events add up to 25000000, evidence says 25000000",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>IDR: buy 39972000 of 0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "ok": true,
+          "detail": "Transfer events add up to 39972000, evidence says 39972000",
+          "severity": "fail"
+        },
+        {
+          "name": "return IDR: return 39972000 of 0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "ok": true,
+          "detail": "Transfer events add up to 39972000, evidence says 39972000",
+          "severity": "fail"
+        },
+        {
+          "name": "pay IDR: pay 39972000 of 0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "ok": true,
+          "detail": "Transfer events add up to 39972000, evidence says 39972000",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>BRL: sell 20000000 of 0x01E01fAABc8eA6D8d7e90c5c7A273a0964E8b022",
+          "ok": true,
+          "detail": "Transfer events add up to 20000000, evidence says 20000000",
+          "severity": "fail"
+        },
+        {
+          "name": "swap USDT>BRL: buy 111921600000000000000 of 0xF0176c60311c31E97e9EF1761C9a4a04C255Db9c",
+          "ok": true,
+          "detail": "Transfer events add up to 111921600000000000000, evidence says 111921600000000000000",
+          "severity": "fail"
+        },
+        {
+          "name": "return BRL: return 111921600000000000000 of 0xF0176c60311c31E97e9EF1761C9a4a04C255Db9c",
+          "ok": true,
+          "detail": "Transfer events add up to 111921600000000000000, evidence says 111921600000000000000",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: release step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: swap step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: return step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: pay step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: released USDT = sold + change returned",
+          "ok": true,
+          "detail": "released 30000000, sold 30000000, change 0",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: everything the swap bought went back to the owner",
+          "ok": true,
+          "detail": "bought 44968500000, returned 44968500000",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: payouts are in the token the swap bought",
+          "ok": true,
+          "detail": "swap bought 0x9729c72b4f60CBB384CacD7221a5Dbb023Ff5D33",
+          "severity": "fail"
+        },
+        {
+          "name": "NGN: payouts do not exceed what was bought",
+          "ok": true,
+          "detail": "paid 44968500000, bought 44968500000",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: release step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: swap step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: return step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: pay step recorded",
+          "ok": true,
+          "detail": "1 transaction(s)",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: released USDT = sold + change returned",
+          "ok": true,
+          "detail": "released 25000000, sold 25000000, change 0",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: everything the swap bought went back to the owner",
+          "ok": true,
+          "detail": "bought 39972000, returned 39972000",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: payouts are in the token the swap bought",
+          "ok": true,
+          "detail": "swap bought 0xd0E51AdfB40855F2E63B880153CD318A5d61b5cE",
+          "severity": "fail"
+        },
+        {
+          "name": "IDR: payouts do not exceed what was bought",
+          "ok": true,
+          "detail": "paid 39972000, bought 39972000",
+          "severity": "fail"
+        },
+        {
+          "name": "sum of Paid events equals the declared sum",
+          "ok": true,
+          "detail": "chain 45008472000, declared 45008472000 (base units, all tokens)",
+          "severity": "fail"
+        }
+      ]
+    }
+  ]
+}
