@@ -1,12 +1,12 @@
 # Hackathon readiness
 
-Honest position on 2026-12-06, about 17 hours before the deadline (Mon 7 Dec, 09:00 GMT): the repo is strong, the evidence is absent. Per-component status: `IMPLEMENTATION_STATUS.md`. Product story: `docs/PRODUCT.md`. Mainnet steps: `MAINNET_READINESS.md`.
+Honest position on 2026-12-06, about 17 hours before the deadline (Mon 7 Dec, 09:00 GMT): the repo is strong, and the evidence that exists is on Celo Sepolia with test funds (`TESTNET_EVIDENCE.md`). Mainnet evidence is absent. Per-component status: `IMPLEMENTATION_STATUS.md`. Product story: `docs/PRODUCT.md`. Mainnet steps: `MAINNET_READINESS.md`.
 
 ## Tracks we enter
 | Track | Entering | Why | Gate status |
 |---|---|---|---|
 | Stablecoin Corridors (Textile FX) | yes | the conversion into each person's own stablecoin is the product | **not met**: no tagged mainnet conversion, no payout to an outside recipient, no ERC-8004 id |
-| Altana Smart Agentic Wallets | yes | the owner keeps custody; the agent holds a limited session key | **not met**: nothing has run on Altana mainnet; no session demo; no revoke demo |
+| Altana Smart Agentic Wallets | yes | the owner keeps custody; the agent holds a limited session key | **mainnet gate not met**. On Celo Sepolia (test funds, does not score the gate): session grant, relayed payouts, six refusals, revoke and a refused next call |
 | Self Agent ID | add-on only if time allows | built and tested offline; needs a person's passport scan | not met |
 | Agent Vault | **no** (decided) | fakes only; not on the money path; claiming it would be unsupported | not entered |
 
@@ -25,17 +25,21 @@ Rule from the event: a project that misses a track's requirement is not scored i
 * Not claimed: first, only or novel as a category. By our own reading of the gallery on 3 December, about half of 63 entries were payroll or payout agents, and several say "the agent can only pay what you set". A judge will compare; our edge is rigor and the pinned-recipient design, and only a real run turns that into proof.
 * Competitor claims are not made in this repo because they are not verified here.
 
-## Demo script (what to show, and what runs today)
-| Step | Shown | Runs today |
-|---|---|---|
-| 1 | the problem in one sentence and the architecture diagram (`docs/PRODUCT.md`) | yes |
-| 2 | `/refusals`: five refusals, each naming its layer | yes (simulation) |
-| 3 | a payroll plan checked against the live policy, then approved | yes (simulation) |
-| 4 | the run: release, tagged swap, return, pay | simulation and a mainnet fork with a stand-in swap; **real run not done** |
-| 5 | `npm run verify` re-checking the run from the chain | tamper-tested; **no real run exists** |
-| 6 | the owner revokes; the next run is refused | built; **not run on Altana** |
+## Demo script (lead with the Sepolia demonstration)
+Say this, in this order. Do not open with the list of integrations.
 
-Every simulated page says it is simulated. Do not present the simulation as a mainnet result.
+| Step | Show | What is true |
+|---|---|---|
+| 1 | One sentence: payroll an AI can run but cannot misdirect. The router, not the agent, pins who can be paid. | `README.md` |
+| 2 | Authorization: the owner set up an Altana account and granted a session key that can call only `release`, `pay` and `payBatch` on the router. | setup `0x4e373811fbff0454bda5f73daa569e349c44b3c283bcca92759672638793a000`, grant `0xcc886bcac25531fd285d44f3ad64e83718c3720423ef63a68613497c2ac31543` |
+| 3 | Payout: NGN and IDR were released, converted on a **test-only mock venue** (Textile does not run here), returned and paid. BRL was converted and returned and **not paid**. | `evidence/celo-sepolia-run-1.json`; page `/testnet` |
+| 4 | Independent verification: `npm run verify -- --network celo-sepolia` rebuilds that run from receipts, events and transfers. It also checks the router's on-chain code and finality. | PASS, 1/1, re-run 2026-12-06; snapshot `evidence/celo-sepolia-verify-report.json` |
+| 5 | Revocation: the owner revoked the session. The next call from that key was refused by Altana ("key hash is unknown"). Before that, six out-of-scope attempts were refused by the layer that owns the rule. | revoke `0x2b21e8213d1c63d88e4a89314805a12ff9456c34d1dfa3001e881f20fda4563c`; `/testnet` |
+| 6 | Limits, in one breath: nothing on mainnet, no Textile firm quote, no named outside recipient, x402 not settled, Self not registered. | `TESTNET_EVIDENCE.md` |
+
+Open hashes at `https://celo-sepolia.blockscout.com/tx/<hash>`. Local pages: `SIM=1 npm start`, then `/testnet` (recorded evidence) and `/refusals` (labelled simulation). Do not present the simulation as the Sepolia run, and do not present Sepolia as mainnet.
+
+Reproduce the checks with the commands in `README.md` ("Check the claims" and "Run"). A fresh Sepolia payroll is not part of the demo: the wallets hold about 0.37 test CELO together and a new run needs about 2.
 
 ## Submission checklist
 | Item | State |

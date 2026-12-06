@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-06T17:17:54.511Z",
+  "date": "2026-12-06T17:30:29.215Z",
   "command": "npm run verify -- --network celo-sepolia",
   "runs": [
     {
@@ -195,7 +195,7 @@
         {
           "name": "every transaction is in a finalized block",
           "ok": true,
-          "detail": "last transaction in block 43286423, finalized block 43292248",
+          "detail": "last transaction in block 43286423, finalized block 43293040",
           "severity": "fail"
         },
         {
