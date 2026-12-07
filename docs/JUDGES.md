@@ -1,12 +1,14 @@
 # For judges: a five-minute path
 
+The three claims that decide whether this is real, each with full transaction hashes, are in [JUDGE.md](JUDGE.md); the per-transaction record is [EVIDENCE_LEDGER.md](EVIDENCE_LEDGER.md). This page is the command path.
+
 **Mandate** lets an AI agent run a payroll in local stablecoins while the owner keeps custody. A contract (`PayoutRouter`) pins who can be paid and how much; the owner can stop it with one transaction. Status today: everything is built and tested offline and was run with test funds on Celo Sepolia; **nothing has run on Celo mainnet yet** (see `docs/CLAIMS.md`). This page lists mainnet steps only when they exist.
 
 | Min | Do this | You will see |
 |---|---|---|
 | 0:00 | Read the top of `README.md` and `docs/CLAIMS.md` | What is proven, what is not run, what is not done |
 | 1:00 | `npm install --ignore-scripts && npm run contracts:build` | The contracts compile (Solidity 0.8.28, Hardhat 3) |
-| 2:00 | `npm run typecheck && npm test && npm run test:contracts` | 150 app tests and 69 contract tests pass (a differential fuzz against the TypeScript model, a hostile re-entrant token, the chain verifier's forgery tests, recovery from unknown outcomes, x402 settled on a local chain, the Gateway) |
+| 2:00 | `npm run typecheck && npm test && npm run test:contracts` | 156 app tests and 69 contract tests pass (a differential fuzz against the TypeScript model, a hostile re-entrant token, the chain verifier's forgery tests, recovery from unknown outcomes, x402 settled on a local chain, the Gateway) |
 | 3:00 | `npm run contracts:mutate` | 16 injected bugs, 16 caught: the tests can fail |
 | 4:00 | `SIM=1 npm start`, open `/`, `/refusals`, `/mandate`, `/proof`, `/app` | The full product in simulation, every page labelled; the five refusals each name the layer that refused. Owner demo token: `demo-owner-token` |
 | 5:00 | `npm run check:numbers` and read "Limits" in `docs/CLAIMS.md` | Every quoted count equals the real one; what a stolen key can and cannot do |

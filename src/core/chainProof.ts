@@ -78,6 +78,8 @@ export interface VerifyOpts {
   pins?: Pins;
   /** the highest block the chain treats as final (viem: getBlock({ blockTag: "finalized" })) */
   finalizedBlock?: () => Promise<bigint>;
+  /** second source for a block's unix timestamp, used only when the RPC cannot serve the block (public RPCs drop old blocks) */
+  blockTime?: (blockNumber: bigint) => Promise<number>;
   /** the router's runtime code must equal the compiled artifact (PayoutRouter has no immutables, so equality is exact) */
   routerCode?: { expected: Hex; get: (a: Address) => Promise<Hex | undefined> };
 }
@@ -133,10 +135,16 @@ export async function verifyRun(client: ProofClient, run: RunEvidence, opts: Ver
     if (blocks.length) {
       const last = blocks.reduce((m, b) => (b > m ? b : m));
       const stamped = Date.parse(run.date);
-      try {
-        const b = await client.getBlock({ blockNumber: last });
-        add("evidence date is not before its last transaction", Number.isFinite(stamped) && stamped / 1000 >= Number(b.timestamp), `evidence ${run.date}; last transaction mined at ${new Date(Number(b.timestamp) * 1000).toISOString()}`);
-      } catch (e) { add("evidence date is not before its last transaction", false, `cannot read block ${last}: ${(e as Error).message.split("\n")[0]}`); }
+      const name = "evidence date is not before its last transaction";
+      let ts: number | undefined, source = "the RPC", rpcErr = "";
+      try { ts = Number((await client.getBlock({ blockNumber: last })).timestamp); } catch (e) { rpcErr = (e as Error).message.split("\n")[0]; }
+      // Public RPCs stop serving blocks far behind head ("block is more than 10064 blocks behind head"). Receipts and logs still work, so the
+      // timestamp may come from a second source the caller names (the explorer). If that fails too the check FAILS: it is never skipped.
+      if (ts === undefined && opts.blockTime) {
+        try { ts = await opts.blockTime(last); source = "the explorer (the RPC no longer serves a block this old)"; } catch (e) { rpcErr += `; the explorer also failed: ${(e as Error).message.split("\n")[0]}`; }
+      }
+      if (ts === undefined || !Number.isFinite(ts)) add(name, false, `cannot read block ${last}: ${rpcErr || "no timestamp"}`);
+      else add(name, Number.isFinite(stamped) && stamped / 1000 >= ts, `evidence ${run.date}; last transaction mined at ${new Date(ts * 1000).toISOString()} (from ${source})`);
       // a transaction in a block that can still be reorganised away is not evidence yet
       if (opts.finalizedBlock) {
         try {

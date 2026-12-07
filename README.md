@@ -1,16 +1,46 @@
 # Mandate
 
-**Payroll an AI can run but cannot misdirect.**
+**Payroll an AI can run but cannot misdirect.** A policy-controlled payout agent: it executes cross-border payroll with restricted authority, and every claimed payment can be verified independently from the chain.
 
-Mandate pays remote contributors in their own local stablecoin (cNGN, IDRX, wBRL, wARS, wMXN, wCOP) while the owner keeps custody of the money in their own wallet. An AI agent runs the payroll, but a contract, not a promise, decides who can be paid, how much and until when, and the owner can stop it with one transaction. That beats a plain agent wallet, where a spend cap and a contract allowlist can still send the whole cap to *any* address.
+**The problem.** An agent that moves money is only safe if it never holds the wallet. A plain agent wallet with a spend cap and a contract allowlist can still send the whole cap to *any* address, and an app that says "paid" proves nothing.
+
+**What Mandate does.** The owner keeps the money in their own wallet. The agent holds a session key that can call three functions on one contract. That contract (`PayoutRouter`, no admin, no funds) pins who can be paid, how much per payout and per UTC day, and until when; the owner can stop everything with one transaction. Remote contributors are paid in their own local stablecoin (cNGN, IDRX, wBRL, wARS, wMXN, wCOP). A separate verifier then re-derives the run from the chain.
+
+**An operation is not "paid" because the application says so. It is paid when the transaction evidence checks out, and a failed or unknown step is reported as such.**
+
+| Guarantee | In one line | Check it |
+|---|---|---|
+| **1. Authority control** | the agent cannot do anything outside its session, and nothing after a revoke | [Check 1](docs/JUDGE.md#check-1-the-agent-cannot-keep-authority-after-the-owner-revokes-it): setup, grant, revoke and six refusals on Celo Sepolia |
+| **2. Payment execution that admits failure** | release, convert, return, pay; a step that did not complete is declared, never guessed | [Check 2](docs/JUDGE.md#check-2-a-payment-is-not-trusted-just-because-the-application-says-so): NGN and IDR paid, **BRL not paid and declared so** |
+| **3. Independent verification** | a verifier reads receipts, events, transfers, finality and the router's code, not our database | [Check 3](docs/JUDGE.md#check-3-a-separate-verifier-re-derives-the-run-from-the-chain): `npm run verify -- --network celo-sepolia` |
+
+**Where this was run.** Celo **Sepolia**, with free test funds. **Nothing has run on Celo mainnet.** Textile does not run on Sepolia, so the conversion there is a test-only mock venue and no Textile swap is claimed. Offline: 156 app tests, 69 contract tests, 16 of 16 injected router bugs caught.
+
+```bash
+npm install --ignore-scripts && npm run contracts:build
+npm run verify -- --network celo-sepolia     # re-checks the recorded run against the public chain, no key needed
+SIM=1 npm start                              # then open /testnet (recorded evidence) and /refusals (labelled simulation)
+```
+
+| Evidence at a glance (Celo Sepolia, chain 11142220) | Result | Full hashes |
+|---|---|---|
+| Router deployed, on-chain code equals the compiled contract (5,189 bytes) | TESTNET VERIFIED | [EVIDENCE_LEDGER.md](docs/EVIDENCE_LEDGER.md) |
+| Altana setup, session grant, revoke, and a refused call after the revoke | TESTNET VERIFIED | [docs/JUDGE.md](docs/JUDGE.md) |
+| $75 payroll: NGN and IDR paid; BRL converted and returned, **not paid** | partial, declared | [docs/JUDGE.md](docs/JUDGE.md), `evidence/celo-sepolia-run-1.json` |
+| Six out-of-scope attempts, each refused by the layer that owns the rule | TESTNET VERIFIED | [docs/JUDGE.md](docs/JUDGE.md) |
+| ERC-8004 agent 1246 (Sepolia registry) | TESTNET VERIFIED | `evidence/celo-sepolia-identity.json` |
+| Independent verifier on the recorded run | PASS | `evidence/celo-sepolia-verify-report.json` |
+| x402 settlement; Self Agent ID; Textile firm quote; anything on mainnet | BLOCKED BY EXTERNAL DEPENDENCY, or NOT RUN | [Known gaps](docs/JUDGE.md#known-gaps-so-you-do-not-have-to-find-them) |
+
+Status in one sentence: implemented and offline verified, with the execution workflow deployed and independently verified on Celo Sepolia; mainnet deployment and execution are pending funding and external dependencies.
 
 Built solo for the *Agents Open for Business* hackathon (Celo x Loops House, 20 Nov to 7 Dec 2026). **Disclosure:** `src/kit/` (chain access, tag wiring, Textile and buy clients) is ported from my earlier project Puente (8 to 9 Nov 2026); everything else is new in this repository. AI assistance (Claude Code) was used throughout ([docs/AI_DISCLOSURE.md](docs/AI_DISCLOSURE.md)).
 
 | | |
 |---|---|
 | **Status** | Built and tested offline; run with test funds on Celo Sepolia ([what ran](#on-celo-sepolia-test-funds)); **nothing has run on Celo mainnet yet** ([what is not](#live-on-celo-mainnet)). |
-| **Judge path** | [docs/JUDGES.md](docs/JUDGES.md) (5 minutes) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md) (also served at `/testnet`; deployment steps in [docs/DEPLOY.md](docs/DEPLOY.md)) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
-| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (150 app tests, 69 contract tests) · `SIM=1 npm start` (labelled simulation) |
+| **Judge path** | [docs/JUDGE.md](docs/JUDGE.md) (three claims, each checkable) · [docs/JUDGES.md](docs/JUDGES.md) (command path, 5 minutes) · [docs/EVIDENCE_LEDGER.md](docs/EVIDENCE_LEDGER.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · [docs/SUBMISSION.md](docs/SUBMISSION.md) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [TESTNET_EVIDENCE.md](TESTNET_EVIDENCE.md) (also served at `/testnet`; deployment steps in [docs/DEPLOY.md](docs/DEPLOY.md)) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/CLAIMS.md](docs/CLAIMS.md) · [docs/TRACKS.md](docs/TRACKS.md) · [SECURITY.md](SECURITY.md) · [docs/adr/](docs/adr/) · [docs/incidents/](docs/incidents/) · [llms.txt](llms.txt) |
+| **Run it** | `npm install --ignore-scripts && npm run contracts:build && npm test && npm run test:contracts` (156 app tests, 69 contract tests) · `SIM=1 npm start` (labelled simulation) |
 | **Check the claims** | `npm run check:numbers` (quoted counts equal real counts) · `npm run verify -- --network celo-sepolia` (the recorded Sepolia run re-checked against the chain) · `npm run check:evidence` (every cited hash exists) · `npm run contracts:mutate` (16 injected bugs, all caught) |
 
 ## In 30 seconds
@@ -27,7 +57,7 @@ Labels: **TEST** = a command and a count that runs offline. **TESTNET** = ran on
 |---|---|---|
 | Router rules: payee allowlist, per-payout and per-UTC-day limits, one-time refs, expiry, pause, release only to the desk | TEST | `npm run test:contracts` (69 contract tests, including a hostile re-entrant token) |
 | Policy model equals the contract; tests can fail | TEST | differential fuzz (3 seeds x 1,500 operations); `npm run contracts:mutate`: 16 of 16 mutants caught |
-| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (150 app tests) |
+| Payout engine: crash/resume, lost receipts, refunds, exact accounting; an unknown outcome parks instead of guessing (a late release, a swap that lands but errors, a crash after the swap) | TEST | `npm test` (156 app tests) |
 | Chain verifier: receipts, Released to the desk, every Paid event, allowlist history, the ERC-20 transfers of every swap and return, release = sold + change, bought = returned = paid + dust, pinned router/desk/tokens, router code equals the artifact, finality, chain id, tag; fails on forgery | TEST; PASS on the Sepolia run | `test/contracts/engine.chain.test.ts`; `npm run verify -- --network celo-sepolia` |
 | x402: real buyer, real facilitator code, USDT-shaped token, exact mainnet parameters, settled on a local chain; replays refused | TEST, NOT RUN on `api.x402.celo.org` | `test/contracts/x402.chain.test.ts` |
 | Self Agent ID on the wire: the SDK's own signer; raw body, path, replay, freshness; one limit per person | TEST, NOT RUN against a real registration | `test/self.test.ts`, `test/gateway.test.ts` |

@@ -50,7 +50,16 @@ for (const f of files) {
   const finalizedBlock = async () => (await client.getBlock({ blockTag: "finalized" })).number;
   let routerCode: { expected: Hex; get: (a: `0x${string}`) => Promise<Hex | undefined> } | undefined;
   try { routerCode = { expected: loadArtifact("PayoutRouter.sol", "PayoutRouter").deployedBytecode, get: (address) => client.getCode({ address }) }; } catch { /* reported below */ }
-  const v = await verifyRun(client as unknown as ProofClient, run, { tagOf, strictNetwork: true, pins, finalizedBlock, routerCode });
+  // public RPCs refuse blocks far behind head, so the block's timestamp can also come from the explorer's API
+  const explorerApi = run.network === "celo" ? "https://celo.blockscout.com" : "https://celo-sepolia.blockscout.com";
+  const blockTime = async (n: bigint) => {
+    const res = await fetch(`${explorerApi}/api/v2/blocks/${n}`);
+    if (!res.ok) throw new Error(`explorer answered ${res.status}`);
+    const t = Date.parse(((await res.json()) as { timestamp?: string }).timestamp ?? "");
+    if (!Number.isFinite(t)) throw new Error("explorer returned no timestamp");
+    return Math.floor(t / 1000);
+  };
+  const v = await verifyRun(client as unknown as ProofClient, run, { tagOf, strictNetwork: true, pins, finalizedBlock, routerCode, blockTime });
   if (!routerCode) v.checks.push({ name: "router code is the compiled PayoutRouter", ok: false, detail: "no compiled artifact: run `npm run contracts:build` so the on-chain code can be compared", severity: "fail" }), v.ok = false;
   if (!pins) v.checks.push({ name: "the router is tied to a published deployment", ok: false, detail: `deployments/${run.network}.json is missing: this evidence cannot be tied to a router we published (a lookalike contract would verify)`, severity: "fail" }), v.ok = false;
   checked++;

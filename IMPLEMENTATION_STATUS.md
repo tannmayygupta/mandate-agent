@@ -39,7 +39,7 @@ Last updated: 2026-12-06 (after the Celo Sepolia runs). Related: `TEST_STRATEGY.
 | I | Dashboard and pages | IMPLEMENTED (simulation pages; `/testnet` shows the recorded Sepolia run) | no public URL (owner's host needed, steps in `docs/DEPLOY.md`) |
 | J | Verifier and evidence | TESTNET VERIFIED (PASS on the Sepolia run) | no mainnet run exists |
 
-Test totals at this commit: 150 app tests, 69 contract tests. Mutation check: 16 injected router bugs, 16 caught (2026-12-06).
+Test totals at this commit: 156 app tests, 69 contract tests. Mutation check: 16 injected router bugs, 16 caught (2026-12-06).
 
 ## A. PayoutRouter
 | Field | Content |
@@ -60,7 +60,7 @@ Test totals at this commit: 150 app tests, 69 contract tests. Mutation check: 16
 | Missing work | a run against a real Textile swap (mainnet only); the BRL payout on Sepolia |
 | Dependencies | C and D for the real path |
 | Implementation | `src/core/engine.ts` (per-currency groups: release, swap, return, pay; persisted state; idempotent steps; an unknown outcome parks the group as `attention`; a swap nobody recorded is recognised from the desk's balances), `src/core/recovery.ts` (boot sweep only when nothing is in flight and exactly one mandate could receive), `src/core/planner.ts`, `src/core/simPort.ts`, `src/live/livePort.ts` |
-| Tests | `npm test` (150 tests; `test/engine.test.ts` covers partial fills, below-floor deliveries, a release that lands late, a swap that lands but errors, a crash after the swap, cumulative pre-checks, a relay failure that never reached the router; `test/liveport.test.ts`; `test/hardening.test.ts`) |
+| Tests | `npm test` (156 tests; `test/engine.test.ts` covers partial fills, below-floor deliveries, a release that lands late, a swap that lands but errors, a crash after the swap, cumulative pre-checks, a relay failure that never reached the router; `test/liveport.test.ts`; `test/hardening.test.ts`) |
 | Evidence | Celo Sepolia run `evidence/celo-sepolia-run-1.json` (11 transactions, 2 payouts, BRL declared unpaid), PASS under `npm run verify`; the engine parked the BRL group with the funds returned to the owner and resumed from its recorded state (`--resume`); incident `docs/incidents/2026-12-04-independent-review-fund-stranding-and-forgeable-evidence.md` |
 | Environment | Levels 1 and 2 |
 | Remaining risks | on the real network the engine met real relay failures (fees, a refused bundle) and parked correctly; other recovery paths have only met injected faults; the price floor rests on a $5 preview |

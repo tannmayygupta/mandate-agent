@@ -52,7 +52,7 @@ Reproduce the checks with the commands in `README.md` ("Check the claims" and "R
 | Named user in `docs/users.md` | not done |
 | Public URL | not deployed: `/testnet` is built and served locally and `docs/DEPLOY.md` has the exact steps, but a host account is the owner's to create |
 | `loops evaluate` on the final code | run for Corridors on commit `22cd650`: it prints a review prompt and does not score; no change since matters for the verdict |
-| Numbers consistent | `npm run check:numbers` passes (150 app, 69 contract) |
+| Numbers consistent | `npm run check:numbers` passes (156 app, 69 contract) |
 | Follow @Celo and @CeloDevs on X | the owner |
 
 ## Loops submission fields (read from `loops project fields`, 2026-12-06)
@@ -78,7 +78,7 @@ Creating the project publishes under the owner's account, so it has not been cre
 Treat the missing required fields as blockers: an entry that cannot complete these will not be scored. The two that need money or a person are the mainnet ERC-8004 id and the named user.
 
 ## Submission draft (text to use only once the facts hold)
-> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (150 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
+> **Mandate** lets an AI agent run a payroll in local stablecoins from a wallet the owner keeps custody of. A contract with no admin, not the agent, decides who can be paid, how much per payout and per UTC day and until when; the owner stops it with one transaction. Built on Altana session keys, Textile FX and ERC-8004 on Celo. Status: built and tested offline (156 app and 69 contract tests, 16 of 16 injected contract bugs caught) and run with test funds on Celo Sepolia (session grant, relayed payouts, refusals, revoke, ERC-8004 agent 1246; `TESTNET_EVIDENCE.md`); [state here exactly what has run on mainnet, with transaction hashes, or say that nothing has].
 
 Replace the bracket with facts only. If nothing has run on mainnet, say so in that sentence.
 

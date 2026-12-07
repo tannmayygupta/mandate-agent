@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-06T17:30:29.215Z",
+  "date": "2026-12-07T08:30:11.236Z",
   "command": "npm run verify -- --network celo-sepolia",
   "runs": [
     {
@@ -189,13 +189,13 @@
         {
           "name": "evidence date is not before its last transaction",
           "ok": true,
-          "detail": "evidence 2026-12-06T15:29:20.348Z; last transaction mined at 2026-12-06T15:20:11.000Z",
+          "detail": "evidence 2026-12-06T15:29:20.348Z; last transaction mined at 2026-12-06T15:20:11.000Z (from the explorer (the RPC no longer serves a block this old))",
           "severity": "fail"
         },
         {
           "name": "every transaction is in a finalized block",
           "ok": true,
-          "detail": "last transaction in block 43286423, finalized block 43293040",
+          "detail": "last transaction in block 43286423, finalized block 43346718",
           "severity": "fail"
         },
         {
