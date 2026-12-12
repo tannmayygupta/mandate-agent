@@ -7,6 +7,7 @@ import { account, AGENT } from "./chain.js";
 import { SIM } from "./sim.js";
 import { ENV, STABLES } from "./config.js";
 import { db, save } from "./store.js";
+import { checkBeforePay } from "./vet402.js";
 
 const GATEWAY = process.env.BUY_GATEWAY ?? "https://gateway.usebuy.ai";
 const maxDaily = () => Number(process.env.BUY_MAX_USD_PER_DAY ?? 3);
@@ -41,6 +42,12 @@ async function paid(service: string, path: string, body: unknown, usd: number): 
     return Array.isArray(body)
       ? (body as { id: number; method: string }[]).map((b) => ({ jsonrpc: "2.0", id: b.id, result: b.method === "eth_getCode" ? "0x" : b.method === "eth_getTransactionCount" ? "0x5" : "0x1" }))
       : { choices: [{ message: { content: "{}" } }] };
+  }
+  const pre = await checkBeforePay(GATEWAY + path);
+  if (pre.checked && pre.recommendation === "BLOCK") {
+    db.buyPayments.push({ ts: Date.now(), service, usd: 0, ok: false, note: `vet402 BLOCK ${pre.resourceId.slice(0, 12)}` });
+    save();
+    throw new Error(`${service} refused before payment: vet402 BLOCK`);
   }
   try {
     const res = await payFetch(GATEWAY + path, {
