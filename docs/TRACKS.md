@@ -27,7 +27,7 @@ Status as of 2026-12-06. Agent Vault is not entered (decided). "Built" means cod
 * Not run: no real passport registration, no real registry check, no demo, no X post.
 
 ## x402 (Celo facilitator): built, tested on a local chain; Sepolia 402 seen, settlement blocked
-* Built: `src/gateway/x402.ts` (seller middleware with the explicit USDT price object, mainnet and testnet assets, the hosted facilitator client), `GET /x402/quote` in `src/gateway/routes.ts`, `scripts/x402-sepolia.ts`. The buy client in `src/kit/buy.ts` (ported from Puente) is not used by the product flow.
+* Built: `src/gateway/x402.ts` (seller middleware with the explicit USDT price object, mainnet and testnet assets, the hosted facilitator client), `GET /x402/quote` in `src/gateway/routes.ts`, `scripts/x402-sepolia.ts`. The buy client in `src/kit/buy.ts` (ported from Puente) is not used by the product flow. An optional seller check, `VET402_API_KEY`: when set, [vet402](https://vet402.com/docs/api) is asked about the buy URL before the agent wallet signs; a `BLOCK` answer throws like a spent daily cap. Without the key, for a URL vet402 has no record of for that method, or when vet402 does not answer within 3 seconds, nothing changes.
 * Tested: `test/contracts/x402.chain.test.ts` settles a real SDK payment on a local chain with the exact mainnet parameters.
 * Run on Celo Sepolia: the unpaid request is refused with 402 naming the right asset, price and PayTo; settlement was refused for want of `X402_API_KEY` (a person creates it at x402.celo.org); no money moved (`evidence/celo-sepolia-x402.json`). Not settled through `api.x402.celo.org` either. Settlement transactions are sent by the facilitator and do not carry our tag.
 

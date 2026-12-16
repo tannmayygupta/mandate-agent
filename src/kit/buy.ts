@@ -7,6 +7,7 @@ import { account, AGENT } from "./chain.js";
 import { SIM } from "./sim.js";
 import { ENV, STABLES } from "./config.js";
 import { db, save } from "./store.js";
+import { checkBeforePay } from "./vet402.js";
 
 const GATEWAY = process.env.BUY_GATEWAY ?? "https://gateway.usebuy.ai";
 const maxDaily = () => Number(process.env.BUY_MAX_USD_PER_DAY ?? 3);
@@ -43,7 +44,14 @@ async function paid(service: string, path: string, body: unknown, usd: number): 
       : { choices: [{ message: { content: "{}" } }] };
   }
   try {
-    const res = await payFetch(GATEWAY + path, {
+    const target = GATEWAY + path;
+    // Optional, with VET402_API_KEY: vet402 is asked about this URL before the wallet signs.
+    // Only BLOCK stops the call. Any other answer, or none, leaves the call as it was.
+    const vet = await checkBeforePay(target, "POST");
+    if (vet.checked && vet.recommendation === "BLOCK") {
+      throw new Error(`vet402 BLOCK: ${target} refused before payment (resource ${vet.resourceId!.slice(0, 12)})`);
+    }
+    const res = await payFetch(target, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     });
     const settleTx = settleTxFrom(res);
